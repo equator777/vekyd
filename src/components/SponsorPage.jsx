@@ -30,7 +30,8 @@ const SponsorPage = () => {
   const [headline, setHeadline] = useState("Exclusive Nashik Property Inquiry");
   const [showOffer, setShowOffer] = useState(false);
   const [offerCode, setOfferCode] = useState("");
-  const [formData, setFormData] = useState({
+
+  const initialFormData = {
     fullName: "",
     whatsapp: "",
     email: "",
@@ -42,7 +43,9 @@ const SponsorPage = () => {
     utm_source: "",
     pageUrl: window.location.href,
     timestamp: new Date().toISOString(),
-  });
+  };
+
+  const [formData, setFormData] = useState(initialFormData);
   const [submitting, setSubmitting] = useState(false);
   const [response, setResponse] = useState(null);
 
@@ -77,13 +80,24 @@ const SponsorPage = () => {
     }));
   };
 
+  /* ---------- Reset / Submit Another Handler ---------- */
+  const handleReset = () => {
+    setFormData({
+      ...initialFormData,
+      sponsor_name: query.sponsor || "",
+      promo_code: query.offer || "",
+      utm_source: query.utm_source || "",
+      locality: query.locality || "",
+      pageUrl: window.location.href,
+      timestamp: new Date().toISOString(),
+    });
+    setResponse(null);
+  };
+
   /* ---------- Submit handler ---------- */
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
 
-    console.log("--> 1. SUBMIT INITIATED. Data:", formData);
-
-    // Validation checks inside the handler
     const requiredKeys = [
       { key: "fullName", name: "Full Name" },
       { key: "whatsapp", name: "WhatsApp Number" },
@@ -95,8 +109,7 @@ const SponsorPage = () => {
 
     for (const item of requiredKeys) {
       if (!formData[item.key] || formData[item.key].trim() === "") {
-        alert(`Missing field: Please select or enter your ${item.name}`);
-        console.warn(`Stopped: ${item.name} is empty`);
+        alert(`Please select or enter your ${item.name}`);
         return;
       }
     }
@@ -108,7 +121,6 @@ const SponsorPage = () => {
     }
 
     setSubmitting(true);
-    console.log("--> 2. SENDING PAYLOAD TO:", WEBHOOK_ENDPOINT);
 
     try {
       const resp = await fetch(WEBHOOK_ENDPOINT, {
@@ -120,10 +132,8 @@ const SponsorPage = () => {
         body: JSON.stringify(formData),
       });
 
-      console.log("--> 3. Response Status Code:", resp.status);
-
       if (!resp.ok) {
-        throw new Error(`Server returned code: ${resp.status}`);
+        throw new Error(`Server error: ${resp.status}`);
       }
 
       setResponse({
@@ -131,10 +141,10 @@ const SponsorPage = () => {
         msg: "Thank you! Your inquiry has been registered. Our property coordinator will reach out on WhatsApp shortly.",
       });
     } catch (err) {
-      console.error("Fetch failed with error:", err);
+      console.error("Submission failed:", err);
       setResponse({
         type: "error",
-        msg: "Could not reach the automation webhook. Please check connection or try again.",
+        msg: "Could not send your inquiry. Please try again or reach out directly at vekyd.one@gmail.com.",
       });
     } finally {
       setSubmitting(false);
@@ -145,7 +155,7 @@ const SponsorPage = () => {
   return (
     <div style={styles.wrapper}>
       <section style={styles.hero}>
-        <h1 style={{ margin: 0, fontSize: "1.5rem" }}>{headline}</h1>
+        <h1 style={{ margin: 0, fontSize: "1.45rem", fontWeight: 700 }}>{headline}</h1>
         <div style={styles.badge}>
           Verified Builders • RERA-Approved • Direct Developer Pricing
         </div>
@@ -164,7 +174,26 @@ const SponsorPage = () => {
               : styles.errorCard),
           }}
         >
-          {response.msg}
+          <div style={{ fontSize: "1.05rem", lineHeight: 1.6, marginBottom: "1.5rem" }}>
+            {response.msg}
+          </div>
+
+          <div style={styles.actionButtonGroup}>
+            <button
+              type="button"
+              onClick={handleReset}
+              style={styles.actionBtnPrimary}
+            >
+              Submit Another Inquiry
+            </button>
+
+            <a
+              href="/"
+              style={styles.actionBtnSecondary}
+            >
+              Back to Marketplace
+            </a>
+          </div>
         </div>
       ) : (
         <div style={styles.form}>
@@ -220,11 +249,11 @@ const SponsorPage = () => {
             <select
               id="propertyType"
               name="propertyType"
-              style={styles.input}
+              style={styles.select}
               value={formData.propertyType}
               onChange={handleChange}
             >
-              <option value="">Select…</option>
+              <option value="">Select Property Type…</option>
               <option value="1 BHK">1 BHK</option>
               <option value="2 BHK">2 BHK</option>
               <option value="3 BHK">3 BHK</option>
@@ -241,11 +270,11 @@ const SponsorPage = () => {
             <select
               id="locality"
               name="locality"
-              style={styles.input}
+              style={styles.select}
               value={formData.locality}
               onChange={handleChange}
             >
-              <option value="">Select…</option>
+              <option value="">Select Locality…</option>
               <option value="Gangapur Road">Gangapur Road</option>
               <option value="Indira Nagar">Indira Nagar</option>
               <option value="Govind Nagar">Govind Nagar</option>
@@ -263,11 +292,11 @@ const SponsorPage = () => {
             <select
               id="budget"
               name="budget"
-              style={styles.input}
+              style={styles.select}
               value={formData.budget}
               onChange={handleChange}
             >
-              <option value="">Select…</option>
+              <option value="">Select Budget Range…</option>
               <option value="Under ₹30 Lakhs">Under ₹30 Lakhs</option>
               <option value="₹30L - ₹50L">₹30L - ₹50L</option>
               <option value="₹50L - ₹75L">₹50L - ₹75L</option>
@@ -298,42 +327,45 @@ const SponsorPage = () => {
 };
 
 /* -------------------------------------------------------------
-   Inline styles
+   Styles
    ------------------------------------------------------------- */
 const styles = {
   wrapper: {
-    maxWidth: "460px",
-    margin: "1.5rem auto",
-    background: "#fff",
-    borderRadius: "0.75rem",
-    boxShadow: "0 4px 20px rgba(0,0,0,.08)",
+    maxWidth: "480px",
+    margin: "1.75rem auto",
+    background: "#ffffff",
+    borderRadius: "1rem",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
     overflow: "hidden",
     fontFamily:
-      'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    color: "#333",
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    color: "#1e293b",
   },
   hero: {
-    background: "linear-gradient(135deg, #0d47a1, #1976d2)",
-    color: "#fff",
-    padding: "1.75rem 1.5rem",
+    background: "linear-gradient(135deg, #1e3a8a, #2563eb)",
+    color: "#ffffff",
+    padding: "2rem 1.5rem",
     textAlign: "center",
   },
   badge: {
     display: "inline-block",
-    background: "rgba(255,255,255,.18)",
-    padding: "0.25rem 0.75rem",
-    borderRadius: "0.5rem",
-    fontSize: "0.8rem",
-    marginTop: "0.5rem",
+    background: "rgba(255,255,255,0.18)",
+    padding: "0.3rem 0.8rem",
+    borderRadius: "9999px",
+    fontSize: "0.78rem",
+    marginTop: "0.6rem",
+    letterSpacing: "0.02em",
   },
   offerBadge: {
-    background: "#ffeb3b",
-    color: "#212121",
-    padding: "0.5rem 1rem",
+    background: "#fef08a",
+    color: "#854d0e",
+    border: "1px solid #fde047",
+    padding: "0.6rem 1rem",
     borderRadius: "0.5rem",
     textAlign: "center",
     fontWeight: 600,
-    margin: "1rem",
+    fontSize: "0.9rem",
+    margin: "1.25rem 1.5rem 0.25rem 1.5rem",
   },
   form: {
     padding: "1.5rem",
@@ -341,63 +373,109 @@ const styles = {
     flexDirection: "column",
   },
   field: {
-    marginBottom: "1rem",
+    marginBottom: "1.1rem",
     display: "flex",
     flexDirection: "column",
   },
   label: {
     fontSize: "0.85rem",
     fontWeight: 600,
-    marginBottom: "0.35rem",
-    color: "#475569",
+    marginBottom: "0.4rem",
+    color: "#334155",
   },
   input: {
     width: "100%",
     boxSizing: "border-box",
-    padding: "0.6rem 0.75rem",
-    border: "1px solid #cbd5e1",
-    borderRadius: "0.4rem",
+    padding: "0.7rem 0.85rem",
+    border: "1.5px solid #cbd5e1",
+    borderRadius: "0.5rem",
     fontSize: "0.95rem",
+    backgroundColor: "#ffffff",
+    color: "#0f172a",
+    outline: "none",
+  },
+  select: {
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "0.7rem 0.85rem",
+    border: "1.5px solid #cbd5e1",
+    borderRadius: "0.5rem",
+    fontSize: "0.95rem",
+    backgroundColor: "#f8fafc",
+    color: "#0f172a",
+    outline: "none",
+    cursor: "pointer",
   },
   submitBtn: {
     width: "100%",
-    padding: "0.75rem",
-    background: "#1976d2",
-    color: "#fff",
+    padding: "0.85rem",
+    background: "#2563eb",
+    color: "#ffffff",
     border: "none",
-    borderRadius: "0.4rem",
+    borderRadius: "0.5rem",
     fontSize: "1rem",
     fontWeight: 600,
     cursor: "pointer",
-    marginTop: "0.5rem",
+    marginTop: "0.75rem",
+    transition: "background 0.2s",
   },
   submitBtnDisabled: {
-    background: "#90a4ae",
+    background: "#94a3b8",
     cursor: "not-allowed",
   },
   card: {
-    padding: "2rem 1.5rem",
+    padding: "2.5rem 1.75rem",
     margin: "1.5rem",
-    borderRadius: "0.5rem",
+    borderRadius: "0.75rem",
     textAlign: "center",
   },
   successCard: {
-    background: "#e8f5e9",
-    color: "#2e7d32",
-    border: "1px solid #a5d6a7",
+    background: "#f0fdf4",
+    color: "#166534",
+    border: "1px solid #bbf7d0",
   },
   errorCard: {
-    background: "#ffebee",
-    color: "#c62828",
-    border: "1px solid #ef9a9a",
+    background: "#fef2f2",
+    color: "#991b1b",
+    border: "1px solid #fecaca",
+  },
+  actionButtonGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+  },
+  actionBtnPrimary: {
+    width: "100%",
+    padding: "0.75rem",
+    backgroundColor: "#166534",
+    color: "#ffffff",
+    border: "none",
+    borderRadius: "0.5rem",
+    fontSize: "0.95rem",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  actionBtnSecondary: {
+    display: "inline-block",
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "0.75rem",
+    backgroundColor: "#ffffff",
+    color: "#334155",
+    border: "1px solid #cbd5e1",
+    borderRadius: "0.5rem",
+    fontSize: "0.95rem",
+    fontWeight: 600,
+    textDecoration: "none",
+    textAlign: "center",
   },
   footer: {
-    background: "#fafafa",
+    background: "#f8fafc",
     textAlign: "center",
-    padding: "0.75rem",
+    padding: "0.85rem",
     fontSize: "0.8rem",
-    color: "#777",
-    borderTop: "1px solid #f1f5f9",
+    color: "#64748b",
+    borderTop: "1px solid #e2e8f0",
   },
 };
 
