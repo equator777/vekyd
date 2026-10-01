@@ -51,7 +51,6 @@ function checkAndPurgeStaleCacheOnDeploy() {
 
   // If the bundled data has a newer timestamp than what we last synced, purge caches
   if (BUNDLED_UPDATED_AT && BUNDLED_UPDATED_AT !== lastSyncedAt) {
-    // Clear all versioned data caches
     const keysToRemove = [
       'tc_users', 'tc_goods', 'tc_tradesmen', 'tc_ads',
       'tc_users_v2', 'tc_goods_v2', 'tc_tradesmen_v2', 'tc_ads_v2',
@@ -60,17 +59,15 @@ function checkAndPurgeStaleCacheOnDeploy() {
     ];
     keysToRemove.forEach(key => localStorage.removeItem(key));
 
-    // Stamp the current deployed version so we don't purge again until the next deploy
     localStorage.setItem('vekyd_data_synced_at', BUNDLED_UPDATED_AT);
 
     console.log(`[Vekyd] Cache refreshed — deployed data updated at ${BUNDLED_UPDATED_AT}`);
-    return true; // signals that caches were purged → use fresh INITIAL_* data
+    return true;
   }
 
-  return false; // caches are current, safe to use localStorage
+  return false;
 }
 
-// Run the freshness check immediately at module load time (before any useState initializers)
 const CACHES_WERE_PURGED = checkAndPurgeStaleCacheOnDeploy();
 
 export default function App() {
@@ -94,14 +91,14 @@ export default function App() {
     });
   }, []);
 
-  // Dynamic Trade Categories state (skip localStorage if caches were just purged)
+  // Dynamic Trade Categories state
   const [tradeCategories, setTradeCategories] = useState(() => {
     if (CACHES_WERE_PURGED) return TRADE_CATEGORIES;
     const saved = localStorage.getItem('tc_trade_categories_v2');
     return saved ? JSON.parse(saved) : TRADE_CATEGORIES;
   });
 
-  // Core Data Persistence with v3 keys (skip localStorage if caches were just purged)
+  // Core Data Persistence with v3 keys
   const [users, setUsers] = useState(() => {
     if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_USERS);
     const saved = localStorage.getItem('tc_users_v3');
@@ -140,9 +137,6 @@ export default function App() {
     const saved = localStorage.getItem('tc_user_v3');
     return sanitizeCurrency(saved ? JSON.parse(saved) : null);
   });
-
-  // NOTE: Legacy v4 one-shot purge removed — replaced by the module-level
-  // checkAndPurgeStaleCacheOnDeploy() freshness gate that runs on every deploy.
 
   // Modal Visibility States
   const [isPostGoodsOpen, setIsPostGoodsOpen] = useState(false);
@@ -184,6 +178,12 @@ export default function App() {
   useEffect(() => { localStorage.setItem('tc_goods_v3', JSON.stringify(goods)); }, [goods]);
   useEffect(() => { localStorage.setItem('tc_tradesmen_v3', JSON.stringify(tradesmen)); }, [tradesmen]);
   useEffect(() => { localStorage.setItem('tc_ads_v3', JSON.stringify(ads)); }, [ads]);
+  useEffect(() => { localStorage.setItem('tc_favorites_v3', JSON.stringify(favorites)); }, [favorites]);
+  useEffect(() => { localStorage.setItem('tc_cart_v3', JSON.stringify(cartItems)); }, [cartItems]);
+  useEffect(() => {
+    if (user) localStorage.setItem('tc_user_v3', JSON.stringify(user));
+    else localStorage.removeItem('tc_user_v3');
+  }, [user]);
 
   // Deep-link & browser navigation sync for Sponsor Page
   useEffect(() => {
@@ -195,12 +195,15 @@ export default function App() {
         if (tabParam === 'sponsor' || sponsorParam) {
           setActiveTab('sponsor');
           if (sponsorParam && ads && ads.length > 0) {
-            const matched = ads.find(a => 
+            const matched = ads.find(a =>
               a.sponsorName?.toLowerCase() === sponsorParam.toLowerCase() ||
               a.title?.toLowerCase().includes(sponsorParam.toLowerCase())
             );
             if (matched) setSelectedSponsor(matched);
           }
+        } else if (!tabParam) {
+          // Defaults cleanly back to goods if no tab param is found on back navigation
+          setActiveTab(prev => prev === 'sponsor' ? 'goods' : prev);
         }
       } catch (err) {
         console.warn('URL routing parse error:', err);
@@ -211,12 +214,6 @@ export default function App() {
     window.addEventListener('popstate', handleUrlRouting);
     return () => window.removeEventListener('popstate', handleUrlRouting);
   }, [ads]);
-  useEffect(() => { localStorage.setItem('tc_favorites_v3', JSON.stringify(favorites)); }, [favorites]);
-  useEffect(() => { localStorage.setItem('tc_cart_v3', JSON.stringify(cartItems)); }, [cartItems]);
-  useEffect(() => {
-    if (user) localStorage.setItem('tc_user_v3', JSON.stringify(user));
-    else localStorage.removeItem('tc_user_v3');
-  }, [user]);
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
@@ -338,7 +335,6 @@ export default function App() {
     if (!ad) return;
     setAds(prev => prev.map(a => a.id === ad.id ? { ...a, clicks: (a.clicks || 0) + 1 } : a));
 
-    // If ad specifies an external URL, open it in new tab
     if (ad.url || ad.website || ad.externalLink) {
       window.open(ad.url || ad.website || ad.externalLink, '_blank');
       return;
@@ -347,7 +343,6 @@ export default function App() {
     setSelectedSponsor(ad);
     setActiveTab('sponsor');
 
-    // Update browser URL query params so the page is directly shareable and linkable
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', 'sponsor');
@@ -377,20 +372,6 @@ export default function App() {
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleAddAd = (newAd) => {
-    const updatedAds = [newAd, ...ads];
-    setAds(updatedAds);
-    showToast('✓ Published new sponsored business banner!');
-    syncLiveToGitHub(users, goods, tradesmen, updatedAds, tradeCategories, `ads: add sponsor banner "${newAd.sponsorName}"`);
-  };
-
-  const handleDeleteAd = (adId) => {
-    const updatedAds = ads.filter(a => a.id !== adId);
-    setAds(updatedAds);
-    showToast('Ad banner removed');
-    syncLiveToGitHub(users, goods, tradesmen, updatedAds, tradeCategories, `ads: delete banner ${adId}`);
   };
 
   // Cart Handlers
@@ -452,12 +433,26 @@ export default function App() {
     syncLiveToGitHub(users, goods, updatedTradesmen, ads, updatedCategories, `tradesmen: register craftsman profile "${newPro.name}" (${catName})`);
   };
 
+  const handleAddAd = (newAd) => {
+    const updatedAds = [newAd, ...ads];
+    setAds(updatedAds);
+    showToast('✓ Published new sponsored business banner!');
+    syncLiveToGitHub(users, goods, tradesmen, updatedAds, tradeCategories, `ads: add sponsor banner "${newAd.sponsorName}"`);
+  };
+
+  const handleDeleteAd = (adId) => {
+    const updatedAds = ads.filter(a => a.id !== adId);
+    setAds(updatedAds);
+    showToast('Ad banner removed');
+    syncLiveToGitHub(users, goods, tradesmen, updatedAds, tradeCategories, `ads: delete banner ${adId}`);
+  };
+
   // Count active goods posted by current user for 1-item limit check
   const currentUserActiveGoodsCount = user ? goods.filter(g => g.sellerId === user.id).length : 0;
 
   return (
     <div className="min-h-screen flex flex-col relative bg-slate-950 text-white selection:bg-indigo-500 selection:text-white pb-24 md:pb-0">
-      
+
       {/* Toast Notification Floating */}
       {toastMessage && (
         <div className="fixed top-3 left-4 right-4 sm:top-20 sm:left-auto sm:right-6 sm:max-w-sm z-50 px-4 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs shadow-2xl border border-indigo-400/40 flex items-center gap-2 animate-fade-in backdrop-blur-md">
@@ -621,7 +616,7 @@ export default function App() {
         onClose={() => setIsAdminPasswordOpen(false)}
         onAdminSuccess={() => {
           setIsAdminPasswordOpen(false);
-          setUser(INITIAL_USERS[0]); // Authenticate as Site Admin
+          setUser(INITIAL_USERS[0]);
           setIsAdminModalOpen(true);
           showToast('✓ Site Owner Admin Authenticated Successfully!');
         }}

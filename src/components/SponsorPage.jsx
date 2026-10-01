@@ -4,7 +4,11 @@ import React, { useEffect, useState } from "react";
 /* -------------------------------------------------------------
    CONFIGURATION
    ------------------------------------------------------------- */
-const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
+const WEBHOOK_ENDPOINT =
+  "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
+
+// REPLACE THIS with your WhatsApp number (Include 91, no '+' or '-' or spaces)
+const VEKYD_WHATSAPP_NUMBER = "918485883994";
 
 /* -------------------------------------------------------------
    Helper: extract query-string parameters
@@ -80,7 +84,7 @@ const SponsorPage = ({ sponsor, onBack }) => {
     }));
   };
 
-  /* ---------- Reset / Submit Another Handler ---------- */
+  /* ---------- Reset Handler ---------- */
   const handleReset = () => {
     setFormData({
       ...initialFormData,
@@ -147,6 +151,12 @@ const SponsorPage = ({ sponsor, onBack }) => {
     }
   };
 
+  /* Dynamic WhatsApp Click-to-Chat Link */
+  const buildWhatsAppUrl = () => {
+    const text = `Hello Vekyd, I just submitted an inquiry on your website!\n\nName: ${formData.fullName}\nLooking for: ${formData.propertyType} in ${formData.locality}\nBudget: ${formData.budget}\n\nPlease share the matching verified properties.`;
+    return `https://wa.me/${VEKYD_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  };
+
   /* ---------- Render ---------- */
   return (
     <div style={styles.wrapper}>
@@ -175,6 +185,18 @@ const SponsorPage = ({ sponsor, onBack }) => {
           </div>
 
           <div style={styles.actionButtonGroup}>
+            {/* Direct Instant WhatsApp Chat Button */}
+            {response.type === "success" && (
+              <a
+                href={buildWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={styles.actionBtnWhatsApp}
+              >
+                💬 Chat on WhatsApp Now
+              </a>
+            )}
+
             <button
               type="button"
               onClick={handleReset}
@@ -183,21 +205,19 @@ const SponsorPage = ({ sponsor, onBack }) => {
               Submit Another Inquiry
             </button>
 
-            <a
-              href="/"
-              onClick={(e) => {
+            <button
+              type="button"
+              onClick={() => {
                 if (onBack) {
-                  e.preventDefault();
                   onBack();
+                } else {
+                  window.location.href = "/";
                 }
               }}
-              style={{
-                ...styles.actionBtnSecondary,
-                cursor: "pointer",
-              }}
+              style={styles.actionBtnSecondary}
             >
               Back to Marketplace
-            </a>
+            </button>
           </div>
         </div>
       ) : (
@@ -322,22 +342,22 @@ const SponsorPage = ({ sponsor, onBack }) => {
             {submitting ? "Submitting…" : "Submit Inquiry"}
           </button>
 
-          <a
-            href="/"
-            onClick={(e) => {
+          <button
+            type="button"
+            onClick={() => {
               if (onBack) {
-                e.preventDefault();
                 onBack();
+              } else {
+                window.location.href = "/";
               }
             }}
             style={{
               ...styles.actionBtnSecondary,
               marginTop: "0.75rem",
-              cursor: "pointer",
             }}
           >
             Back to Marketplace
-          </a>
+          </button>
         </div>
       )}
 
@@ -472,6 +492,21 @@ const styles = {
     flexDirection: "column",
     gap: "0.75rem",
   },
+  actionBtnWhatsApp: {
+    display: "inline-block",
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "0.8rem",
+    backgroundColor: "#25D366",
+    color: "#ffffff",
+    border: "none",
+    borderRadius: "0.5rem",
+    fontSize: "0.98rem",
+    fontWeight: 700,
+    textDecoration: "none",
+    textAlign: "center",
+    boxShadow: "0 4px 12px rgba(37, 211, 102, 0.25)",
+  },
   actionBtnPrimary: {
     width: "100%",
     padding: "0.75rem",
@@ -484,7 +519,6 @@ const styles = {
     cursor: "pointer",
   },
   actionBtnSecondary: {
-    display: "inline-block",
     width: "100%",
     boxSizing: "border-box",
     padding: "0.75rem",
@@ -494,7 +528,7 @@ const styles = {
     borderRadius: "0.5rem",
     fontSize: "0.95rem",
     fontWeight: 600,
-    textDecoration: "none",
+    cursor: "pointer",
     textAlign: "center",
   },
   footer: {
