@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-10-01T09:52:38.854Z",
+  "updatedAt": "2026-10-01T09:53:39.886Z",
   "TRADE_CATEGORIES": [
     {
       "id": "all",
@@ -158,30 +158,5 @@
       "availableNow": true
     }
   ],
-  "ads": [
-    {
-      "id": "ad-1",
-      "title": "Apex Industrial Supply Co. - Commercial Power Tools & Groceries",
-      "subtitle": "Official Business Sponsor • 15% Off Heavy Duty Gear & Bulk Pantry Deliveries",
-      "image": "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=1200",
-      "sponsorName": "Apex Industrial Supply Co.",
-      "sponsorTier": "Verified Business (₹500/mo)",
-      "commissionTag": "Platform Commission Partner",
-      "ctaText": "Visit the Sponsor",
-      "discountCode": "APEX15",
-      "clicks": 143
-    },
-    {
-      "id": "ad-2",
-      "title": "Rostova Custom Woodworking & Resin Furniture Studio",
-      "subtitle": "Featured Business Sponsor • Handcrafted Timber Tables & Architectural Decor",
-      "image": "https://images.unsplash.com/photo-1615066390971-03e4e1c36ddf?auto=format&fit=crop&q=80&w=1200",
-      "sponsorName": "Rostova Artisan Crafts",
-      "sponsorTier": "Verified Business (₹500/mo)",
-      "commissionTag": "Commission Earnings Partner",
-      "ctaText": "Visit the Sponsor",
-      "discountCode": "ROSTOVA10",
-      "clicks": 98
-    }
-  ]
+  "ads": []
 }
