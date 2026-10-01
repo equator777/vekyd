@@ -7,8 +7,23 @@
   to = "/index.html"
   status = 200
 
+# HTML pages: never cache — always fetch the latest deploy
 [[headers]]
-  for = "/*"
+  for = "/"
   [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Pragma = "no-cache"
+    Expires = "0"
 
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Pragma = "no-cache"
+    Expires = "0"
+
+# Hashed JS/CSS assets from Vite get long-lived caching (filenames change per build)
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

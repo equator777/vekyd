@@ -25,6 +25,7 @@ import CartDrawer from './components/CartDrawer';
 import { trackVisitor } from './utils/visitorTracker';
 
 import { INITIAL_GOODS, INITIAL_TRADESMEN, INITIAL_USERS, INITIAL_ADS, TRADE_CATEGORIES } from './data/initialData';
+import initialJsonData from './data/initialData.json';
 import { triggerAutoGitHubSync } from './utils/githubSync';
 import { Sparkles } from 'lucide-react';
 
@@ -33,6 +34,43 @@ const sanitizeCurrency = (data) => {
   const jsonStr = JSON.stringify(data).replace(/\$/g, '₹');
   return JSON.parse(jsonStr);
 };
+
+/**
+ * Data Freshness Gate:
+ * Compares the `updatedAt` timestamp baked into the deployed initialData.json
+ * against the last-synced timestamp stored in localStorage.
+ * If the deployed data is newer (i.e. a GitHub sync + Netlify redeploy happened),
+ * we purge ALL stale localStorage caches so the app loads fresh data.
+ * This ensures mobile browsers (which aggressively cache) always pick up new data.
+ */
+const BUNDLED_UPDATED_AT = initialJsonData.updatedAt || '';
+
+function checkAndPurgeStaleCacheOnDeploy() {
+  const lastSyncedAt = localStorage.getItem('vekyd_data_synced_at') || '';
+
+  // If the bundled data has a newer timestamp than what we last synced, purge caches
+  if (BUNDLED_UPDATED_AT && BUNDLED_UPDATED_AT !== lastSyncedAt) {
+    // Clear all versioned data caches
+    const keysToRemove = [
+      'tc_users', 'tc_goods', 'tc_tradesmen', 'tc_ads',
+      'tc_users_v2', 'tc_goods_v2', 'tc_tradesmen_v2', 'tc_ads_v2',
+      'tc_users_v3', 'tc_goods_v3', 'tc_tradesmen_v3', 'tc_ads_v3',
+      'tc_trade_categories_v2',
+    ];
+    keysToRemove.forEach(key => localStorage.removeItem(key));
+
+    // Stamp the current deployed version so we don't purge again until the next deploy
+    localStorage.setItem('vekyd_data_synced_at', BUNDLED_UPDATED_AT);
+
+    console.log(`[Vekyd] Cache refreshed — deployed data updated at ${BUNDLED_UPDATED_AT}`);
+    return true; // signals that caches were purged → use fresh INITIAL_* data
+  }
+
+  return false; // caches are current, safe to use localStorage
+}
+
+// Run the freshness check immediately at module load time (before any useState initializers)
+const CACHES_WERE_PURGED = checkAndPurgeStaleCacheOnDeploy();
 
 export default function App() {
   // Navigation & Search State
@@ -54,29 +92,34 @@ export default function App() {
     });
   }, []);
 
-  // Dynamic Trade Categories state
+  // Dynamic Trade Categories state (skip localStorage if caches were just purged)
   const [tradeCategories, setTradeCategories] = useState(() => {
+    if (CACHES_WERE_PURGED) return TRADE_CATEGORIES;
     const saved = localStorage.getItem('tc_trade_categories_v2');
     return saved ? JSON.parse(saved) : TRADE_CATEGORIES;
   });
 
-  // Core Data Persistence with v3 keys
+  // Core Data Persistence with v3 keys (skip localStorage if caches were just purged)
   const [users, setUsers] = useState(() => {
+    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_USERS);
     const saved = localStorage.getItem('tc_users_v3');
     return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_USERS);
   });
 
   const [goods, setGoods] = useState(() => {
+    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_GOODS);
     const saved = localStorage.getItem('tc_goods_v3');
     return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_GOODS);
   });
 
   const [tradesmen, setTradesmen] = useState(() => {
+    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_TRADESMEN);
     const saved = localStorage.getItem('tc_tradesmen_v3');
     return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_TRADESMEN);
   });
 
   const [ads, setAds] = useState(() => {
+    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_ADS);
     const saved = localStorage.getItem('tc_ads_v3');
     return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_ADS);
   });
@@ -96,30 +139,8 @@ export default function App() {
     return sanitizeCurrency(saved ? JSON.parse(saved) : null);
   });
 
-  // Automatically purge legacy mobile cache on v4 release
-  useEffect(() => {
-    const hasPurged = localStorage.getItem('vekyd_sync_v4');
-    if (!hasPurged) {
-      localStorage.removeItem('tc_users');
-      localStorage.removeItem('tc_goods');
-      localStorage.removeItem('tc_tradesmen');
-      localStorage.removeItem('tc_ads');
-      localStorage.removeItem('tc_users_v2');
-      localStorage.removeItem('tc_goods_v2');
-      localStorage.removeItem('tc_tradesmen_v2');
-      localStorage.removeItem('tc_ads_v2');
-      localStorage.removeItem('tc_users_v3');
-      localStorage.removeItem('tc_goods_v3');
-      localStorage.removeItem('tc_tradesmen_v3');
-      localStorage.removeItem('tc_ads_v3');
-      localStorage.removeItem('tc_trade_categories_v2');
-      localStorage.setItem('vekyd_sync_v4', 'true');
-      setUsers(sanitizeCurrency(INITIAL_USERS));
-      setGoods(sanitizeCurrency(INITIAL_GOODS));
-      setTradesmen(sanitizeCurrency(INITIAL_TRADESMEN));
-      setAds(sanitizeCurrency(INITIAL_ADS));
-    }
-  }, []);
+  // NOTE: Legacy v4 one-shot purge removed — replaced by the module-level
+  // checkAndPurgeStaleCacheOnDeploy() freshness gate that runs on every deploy.
 
   // Modal Visibility States
   const [isPostGoodsOpen, setIsPostGoodsOpen] = useState(false);

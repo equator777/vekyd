@@ -1,19 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  ShoppingBag, 
-  Tag, 
-  MapPin, 
-  Star, 
-  Heart, 
-  ShoppingCart, 
-  Eye, 
+import {
+  ShoppingBag,
+  Tag,
+  MapPin,
+  Star,
+  Heart,
+  ShoppingCart,
+  Eye,
   RotateCcw,
   PlusCircle,
   Clock,
   Building2,
   CheckCircle2,
-  AlertTriangle,
-  Upload
+  AlertTriangle
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
@@ -25,8 +24,7 @@ export default function GoodsMarketplace({
   favorites,
   onToggleFavorite,
   searchQuery,
-  openPostGoodsModal,
-  openQuickUploadModal
+  openPostGoodsModal
 }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedCondition, setSelectedCondition] = useState('all');
@@ -45,8 +43,8 @@ export default function GoodsMarketplace({
         const matchesCategory = item.category ? item.category.toLowerCase().includes(query) : false;
         const matchesLocation = item.location ? item.location.toLowerCase().includes(query) : false;
         const matchesCondition = item.condition ? item.condition.toLowerCase().includes(query) : false;
-        const matchesSpecs = Array.isArray(item.specifications) 
-          ? item.specifications.some(s => typeof s === 'string' && s.toLowerCase().includes(query)) 
+        const matchesSpecs = Array.isArray(item.specifications)
+          ? item.specifications.some(s => typeof s === 'string' && s.toLowerCase().includes(query))
           : false;
 
         if (!matchesTitle && !matchesDesc && !matchesSeller && !matchesCategory && !matchesLocation && !matchesCondition && !matchesSpecs) {
@@ -76,7 +74,6 @@ export default function GoodsMarketplace({
   const resetFilters = () => {
     setSelectedCategory('all');
     setSelectedCondition('all');
-    setMaxPrice(1000000);
     setSortBy('newest');
   };
 
@@ -92,7 +89,7 @@ export default function GoodsMarketplace({
   return (
     <div className="py-5 sm:py-8">
       <div className="container mx-auto px-4">
-        
+
         {/* Marketplace Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>
@@ -116,18 +113,17 @@ export default function GoodsMarketplace({
 
         {/* Filter Controls Bar */}
         <div className="glass-card p-3 sm:p-4 mb-6 sm:mb-8 bg-slate-900/60 border border-white/10 rounded-2xl">
-          
+
           {/* Category Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-3 sm:mb-4 scrollbar-none border-b border-white/10 -mx-3 px-3 sm:mx-0 sm:px-0">
             {GOODS_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
-                  selectedCategory === cat.id
-                    ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
-                    : 'bg-white/5 text-gray-300 hover:bg-white/10'
-                }`}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${selectedCategory === cat.id
+                  ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
+                  : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                  }`}
               >
                 {cat.name}
               </button>
@@ -136,7 +132,7 @@ export default function GoodsMarketplace({
 
           {/* Sub-Filters: Condition, Price Slider & Sort */}
           <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-end">
-            
+
             {/* Condition Filter */}
             <div>
               <label className="label text-xs">Condition / Type</label>
@@ -211,12 +207,12 @@ export default function GoodsMarketplace({
           <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {filteredGoods.map((item) => {
               const isFav = favorites.includes(item.id);
-              const discount = item.originalPrice 
+              const discount = item.originalPrice
                 ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
                 : 0;
 
               // Calculate 30-day expiration days left
-              const daysLeft = item.expiresAt 
+              const daysLeft = item.expiresAt
                 ? Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
                 : 30;
 
@@ -233,7 +229,7 @@ export default function GoodsMarketplace({
                       onError={(e) => handleImageError(e, DEFAULT_PRODUCT_FALLBACK)}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    
+
                     {/* Condition Pill */}
                     <div className="absolute top-3 left-3 flex flex-col gap-1">
                       <span className={`badge ${getConditionBadgeClass(item.condition)} shadow-lg`}>
@@ -288,11 +284,10 @@ export default function GoodsMarketplace({
                       </h3>
 
                       {/* Seller Tag & Business Tier Badge */}
-                      <div className={`p-2 rounded-xl mb-3 border ${
-                        item.sellerType === 'business'
-                          ? 'bg-amber-500/10 border-amber-500/30'
-                          : 'bg-white/5 border-white/5'
-                      }`}>
+                      <div className={`p-2 rounded-xl mb-3 border ${item.sellerType === 'business'
+                        ? 'bg-amber-500/10 border-amber-500/30'
+                        : 'bg-white/5 border-white/5'
+                        }`}>
                         <div className="flex items-center gap-2">
                           <img
                             src={item.sellerAvatar}
@@ -302,7 +297,7 @@ export default function GoodsMarketplace({
                           />
                           <div className="flex-1 truncate">
                             <span className="text-[11px] font-semibold text-white block truncate">{item.sellerName}</span>
-                            
+
                             {item.sellerType === 'business' ? (
                               <span className="text-[10px] text-amber-300 font-extrabold flex items-center gap-1">
                                 <Building2 className="w-3 h-3 text-amber-400" />
@@ -342,7 +337,7 @@ export default function GoodsMarketplace({
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        
+
                         <button
                           onClick={() => onAddToCart(item)}
                           className="btn btn-primary text-xs px-3 py-2 font-bold shadow-md"
