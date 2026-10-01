@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 /* -------------------------------------------------------------
    CONFIGURATION
    ------------------------------------------------------------- */
-const WEBHOOK_ENDPOINT = "https://acquire-suffering-flame.ngrok-free.dev/webhook-test/lead-submit";
+const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
 
 /* -------------------------------------------------------------
    Helper: extract query-string parameters
