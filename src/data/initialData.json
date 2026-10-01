@@ -1,17 +1,92 @@
 {
-  "updatedAt": "2026-08-16T15:35:00.000Z",
+  "updatedAt": "2026-10-01T09:26:57.302Z",
   "TRADE_CATEGORIES": [
-    { "id": "all", "name": "All Trades", "icon": "Wrench", "count": "120+" },
-    { "id": "ss-buffer", "name": "SS Buffer", "icon": "Sparkles", "count": "10+", "gradient": "from-cyan-400 to-indigo-600", "description": "Stainless steel buffing, mirror finish polishing & metal refinishing" },
-    { "id": "craftsman", "name": "Craftsman", "icon": "Hammer", "count": "24", "gradient": "from-amber-500 to-orange-600", "description": "Woodworking, metal crafting, custom art & leatherwork" },
-    { "id": "welder", "name": "Welder", "icon": "Flame", "count": "18", "gradient": "from-cyan-500 to-blue-600", "description": "MIG, TIG, Stick welding, structural metal & gates" },
-    { "id": "electrician", "name": "Electrician", "icon": "Zap", "count": "32", "gradient": "from-yellow-400 to-amber-500", "description": "Rewiring, EV chargers, panels, smart home setup" },
-    { "id": "plumber", "name": "Plumber", "icon": "Droplets", "count": "29", "gradient": "from-blue-500 to-indigo-600", "description": "Emergency repairs, water heaters, piping & fixtures" },
-    { "id": "mason", "name": "Mason", "icon": "Boxes", "count": "15", "gradient": "from-stone-500 to-neutral-700", "description": "Bricklaying, stone patios, chimneys & concrete work" },
-    { "id": "carpenter", "name": "Carpenter", "icon": "Ruler", "count": "22", "gradient": "from-emerald-500 to-teal-700", "description": "Framing, custom cabinetry, decks & trim carpentry" },
-    { "id": "painter", "name": "Painter", "icon": "Paintbrush", "count": "20", "gradient": "from-pink-500 to-rose-600", "description": "Interior/exterior, drywall repair, spray finishes" },
-    { "id": "hvac", "name": "HVAC Tech", "icon": "Wind", "count": "16", "gradient": "from-violet-500 to-purple-700", "description": "Heating, AC repair, heat pumps, air quality" },
-    { "id": "landscaper", "name": "Landscaper", "icon": "Trees", "count": "19", "gradient": "from-green-500 to-emerald-600", "description": "Hardscaping, sod installation, irrigation & gardens" }
+    {
+      "id": "all",
+      "name": "All Trades",
+      "icon": "Wrench",
+      "count": "120+"
+    },
+    {
+      "id": "ss-buffer",
+      "name": "SS Buffer",
+      "icon": "Sparkles",
+      "count": "10+",
+      "gradient": "from-cyan-400 to-indigo-600",
+      "description": "Stainless steel buffing, mirror finish polishing & metal refinishing"
+    },
+    {
+      "id": "craftsman",
+      "name": "Craftsman",
+      "icon": "Hammer",
+      "count": "24",
+      "gradient": "from-amber-500 to-orange-600",
+      "description": "Woodworking, metal crafting, custom art & leatherwork"
+    },
+    {
+      "id": "welder",
+      "name": "Welder",
+      "icon": "Flame",
+      "count": "18",
+      "gradient": "from-cyan-500 to-blue-600",
+      "description": "MIG, TIG, Stick welding, structural metal & gates"
+    },
+    {
+      "id": "electrician",
+      "name": "Electrician",
+      "icon": "Zap",
+      "count": "32",
+      "gradient": "from-yellow-400 to-amber-500",
+      "description": "Rewiring, EV chargers, panels, smart home setup"
+    },
+    {
+      "id": "plumber",
+      "name": "Plumber",
+      "icon": "Droplets",
+      "count": "29",
+      "gradient": "from-blue-500 to-indigo-600",
+      "description": "Emergency repairs, water heaters, piping & fixtures"
+    },
+    {
+      "id": "mason",
+      "name": "Mason",
+      "icon": "Boxes",
+      "count": "15",
+      "gradient": "from-stone-500 to-neutral-700",
+      "description": "Bricklaying, stone patios, chimneys & concrete work"
+    },
+    {
+      "id": "carpenter",
+      "name": "Carpenter",
+      "icon": "Ruler",
+      "count": "22",
+      "gradient": "from-emerald-500 to-teal-700",
+      "description": "Framing, custom cabinetry, decks & trim carpentry"
+    },
+    {
+      "id": "painter",
+      "name": "Painter",
+      "icon": "Paintbrush",
+      "count": "20",
+      "gradient": "from-pink-500 to-rose-600",
+      "description": "Interior/exterior, drywall repair, spray finishes"
+    },
+    {
+      "id": "hvac",
+      "name": "HVAC Tech",
+      "icon": "Wind",
+      "count": "16",
+      "gradient": "from-violet-500 to-purple-700",
+      "description": "Heating, AC repair, heat pumps, air quality"
+    },
+    {
+      "id": "landscaper",
+      "name": "Landscaper",
+      "icon": "Trees",
+      "count": "19",
+      "gradient": "from-green-500 to-emerald-600",
+      "description": "Hardscaping, sod installation, irrigation & gardens"
+    }
   ],
   "users": [
     {
@@ -60,7 +135,7 @@
       "experienceYears": 12,
       "hourlyRate": 1200,
       "location": "Mumbai / Local Service Region",
-      "rating": 5.0,
+      "rating": 5,
       "reviewCount": 18,
       "verificationStatus": "Verified Pro",
       "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200",
@@ -93,7 +168,13 @@
       "verificationStatus": "Verified Master Pro",
       "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200",
       "bio": "Specialized in structural steel TIG/MIG welding, custom gate fabrication, architectural metalwork, and heavy equipment repair. Certified AWS Inspector on call.",
-      "skills": ["TIG / MIG Welding", "Structural Steel", "Custom Metal Gates", "Aluminum Fabrication", "AWS Certified"],
+      "skills": [
+        "TIG / MIG Welding",
+        "Structural Steel",
+        "Custom Metal Gates",
+        "Aluminum Fabrication",
+        "AWS Certified"
+      ],
       "portfolio": [
         "https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?auto=format&fit=crop&q=80&w=600"
       ],
@@ -114,18 +195,6 @@
       "ctaText": "Explore Business Shop",
       "discountCode": "APEX15",
       "clicks": 142
-    },
-    {
-      "id": "ad-2",
-      "title": "Rostova Custom Woodworking & Resin Furniture Studio",
-      "subtitle": "Featured Business Sponsor • Handcrafted Timber Tables & Architectural Decor",
-      "image": "https://images.unsplash.com/photo-1615066390971-03e4e1c36ddf?auto=format&fit=crop&q=80&w=1200",
-      "sponsorName": "Rostova Artisan Crafts",
-      "sponsorTier": "Verified Business (₹500/mo)",
-      "commissionTag": "Commission Earnings Partner",
-      "ctaText": "View Custom Designs",
-      "discountCode": "ROSTOVA10",
-      "clicks": 98
     }
   ]
 }
