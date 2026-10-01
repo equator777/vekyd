@@ -271,7 +271,7 @@ export default function AdminPanel({
       sponsorName: adSponsorName,
       sponsorTier: 'Verified Business ($500/mo)',
       commissionTag: 'Platform Commission Partner',
-      ctaText: 'Shop Business Shop',
+      ctaText: 'Visit the Sponsor',
       discountCode: adDiscountCode || 'DEAL10',
       clicks: 0
     };
