@@ -123,18 +123,14 @@ const SponsorPage = ({ sponsor, onBack }) => {
     setSubmitting(true);
 
     try {
-      const resp = await fetch(WEBHOOK_ENDPOINT, {
+      await fetch(WEBHOOK_ENDPOINT, {
         method: "POST",
+        mode: "no-cors",
         headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
+          "Content-Type": "text/plain;charset=utf-8",
         },
         body: JSON.stringify(formData),
       });
-
-      if (!resp.ok) {
-        throw new Error(`Server error: ${resp.status}`);
-      }
 
       setResponse({
         type: "success",
@@ -262,13 +258,13 @@ const SponsorPage = ({ sponsor, onBack }) => {
               value={formData.propertyType}
               onChange={handleChange}
             >
-              <option value="">Select Property Type…</option>
-              <option value="1 BHK">1 BHK</option>
-              <option value="2 BHK">2 BHK</option>
-              <option value="3 BHK">3 BHK</option>
-              <option value="Row House / Villa">Row House / Villa</option>
-              <option value="NA Residential Plot">NA Residential Plot</option>
-              <option value="Commercial Space">Commercial Space</option>
+              <option value="" style={styles.option}>Select Property Type…</option>
+              <option value="1 BHK" style={styles.option}>1 BHK</option>
+              <option value="2 BHK" style={styles.option}>2 BHK</option>
+              <option value="3 BHK" style={styles.option}>3 BHK</option>
+              <option value="Row House / Villa" style={styles.option}>Row House / Villa</option>
+              <option value="NA Residential Plot" style={styles.option}>NA Residential Plot</option>
+              <option value="Commercial Space" style={styles.option}>Commercial Space</option>
             </select>
           </div>
 
@@ -283,14 +279,14 @@ const SponsorPage = ({ sponsor, onBack }) => {
               value={formData.locality}
               onChange={handleChange}
             >
-              <option value="">Select Locality…</option>
-              <option value="Gangapur Road">Gangapur Road</option>
-              <option value="Indira Nagar">Indira Nagar</option>
-              <option value="Govind Nagar">Govind Nagar</option>
-              <option value="Nashik Road">Nashik Road</option>
-              <option value="Pathardi Phata">Pathardi Phata</option>
-              <option value="Panchavati">Panchavati</option>
-              <option value="Other / Flexible">Other / Flexible</option>
+              <option value="" style={styles.option}>Select Locality…</option>
+              <option value="Gangapur Road" style={styles.option}>Gangapur Road</option>
+              <option value="Indira Nagar" style={styles.option}>Indira Nagar</option>
+              <option value="Govind Nagar" style={styles.option}>Govind Nagar</option>
+              <option value="Nashik Road" style={styles.option}>Nashik Road</option>
+              <option value="Pathardi Phata" style={styles.option}>Pathardi Phata</option>
+              <option value="Panchavati" style={styles.option}>Panchavati</option>
+              <option value="Other / Flexible" style={styles.option}>Other / Flexible</option>
             </select>
           </div>
 
@@ -305,12 +301,12 @@ const SponsorPage = ({ sponsor, onBack }) => {
               value={formData.budget}
               onChange={handleChange}
             >
-              <option value="">Select Budget Range…</option>
-              <option value="Under ₹30 Lakhs">Under ₹30 Lakhs</option>
-              <option value="₹30L - ₹50L">₹30L - ₹50L</option>
-              <option value="₹50L - ₹75L">₹50L - ₹75L</option>
-              <option value="₹75L - ₹1 Cr">₹75L - ₹1 Cr</option>
-              <option value="Above ₹1 Cr">Above ₹1 Cr</option>
+              <option value="" style={styles.option}>Select Budget Range…</option>
+              <option value="Under ₹30 Lakhs" style={styles.option}>Under ₹30 Lakhs</option>
+              <option value="₹30L - ₹50L" style={styles.option}>₹30L - ₹50L</option>
+              <option value="₹50L - ₹75L" style={styles.option}>₹50L - ₹75L</option>
+              <option value="₹75L - ₹1 Cr" style={styles.option}>₹75L - ₹1 Cr</option>
+              <option value="Above ₹1 Cr" style={styles.option}>Above ₹1 Cr</option>
             </select>
           </div>
 
@@ -359,7 +355,7 @@ const styles = {
   wrapper: {
     maxWidth: "480px",
     margin: "1.75rem auto",
-    background: "#ffffff",
+    backgroundColor: "#ffffff",
     borderRadius: "1rem",
     boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
     overflow: "hidden",
@@ -375,7 +371,8 @@ const styles = {
   },
   badge: {
     display: "inline-block",
-    background: "rgba(255,255,255,0.18)",
+    backgroundColor: "rgba(255,255,255,0.18)",
+    color: "#ffffff",
     padding: "0.3rem 0.8rem",
     borderRadius: "9999px",
     fontSize: "0.78rem",
@@ -383,7 +380,7 @@ const styles = {
     letterSpacing: "0.02em",
   },
   offerBadge: {
-    background: "#fef08a",
+    backgroundColor: "#fef08a",
     color: "#854d0e",
     border: "1px solid #fde047",
     padding: "0.6rem 1rem",
@@ -395,6 +392,7 @@ const styles = {
   },
   form: {
     padding: "1.5rem",
+    backgroundColor: "#ffffff",
     display: "flex",
     flexDirection: "column",
   },
@@ -427,15 +425,19 @@ const styles = {
     border: "1.5px solid #cbd5e1",
     borderRadius: "0.5rem",
     fontSize: "0.95rem",
-    backgroundColor: "#f8fafc",
+    backgroundColor: "#ffffff",
     color: "#0f172a",
     outline: "none",
     cursor: "pointer",
   },
+  option: {
+    backgroundColor: "#ffffff",
+    color: "#0f172a",
+  },
   submitBtn: {
     width: "100%",
     padding: "0.85rem",
-    background: "#2563eb",
+    backgroundColor: "#2563eb",
     color: "#ffffff",
     border: "none",
     borderRadius: "0.5rem",
@@ -446,7 +448,7 @@ const styles = {
     transition: "background 0.2s",
   },
   submitBtnDisabled: {
-    background: "#94a3b8",
+    backgroundColor: "#94a3b8",
     cursor: "not-allowed",
   },
   card: {
@@ -456,12 +458,12 @@ const styles = {
     textAlign: "center",
   },
   successCard: {
-    background: "#f0fdf4",
+    backgroundColor: "#f0fdf4",
     color: "#166534",
     border: "1px solid #bbf7d0",
   },
   errorCard: {
-    background: "#fef2f2",
+    backgroundColor: "#fef2f2",
     color: "#991b1b",
     border: "1px solid #fecaca",
   },
@@ -496,7 +498,7 @@ const styles = {
     textAlign: "center",
   },
   footer: {
-    background: "#f8fafc",
+    backgroundColor: "#f8fafc",
     textAlign: "center",
     padding: "0.85rem",
     fontSize: "0.8rem",
