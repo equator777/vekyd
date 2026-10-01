@@ -7,6 +7,7 @@ import GoodsMarketplace from './components/GoodsMarketplace';
 import TradeDirectory from './components/TradeDirectory';
 import Footer from './components/Footer';
 import MobileBottomNav from './components/MobileBottomNav';
+import SponsorPage from './components/SponsorPage';
 
 // Modals & Control Consoles
 import PostGoodsModal from './components/Modals/PostGoodsModal';
@@ -74,7 +75,8 @@ const CACHES_WERE_PURGED = checkAndPurgeStaleCacheOnDeploy();
 
 export default function App() {
   // Navigation & Search State
-  const [activeTab, setActiveTab] = useState('goods'); // 'goods' | 'trades'
+  const [activeTab, setActiveTab] = useState('goods'); // 'goods' | 'trades' | 'sponsor'
+  const [selectedSponsor, setSelectedSponsor] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTrade, setSelectedTrade] = useState('all');
 
@@ -182,6 +184,33 @@ export default function App() {
   useEffect(() => { localStorage.setItem('tc_goods_v3', JSON.stringify(goods)); }, [goods]);
   useEffect(() => { localStorage.setItem('tc_tradesmen_v3', JSON.stringify(tradesmen)); }, [tradesmen]);
   useEffect(() => { localStorage.setItem('tc_ads_v3', JSON.stringify(ads)); }, [ads]);
+
+  // Deep-link & browser navigation sync for Sponsor Page
+  useEffect(() => {
+    const handleUrlRouting = () => {
+      try {
+        const qs = new URLSearchParams(window.location.search);
+        const tabParam = qs.get('tab');
+        const sponsorParam = qs.get('sponsor');
+        if (tabParam === 'sponsor' || sponsorParam) {
+          setActiveTab('sponsor');
+          if (sponsorParam && ads && ads.length > 0) {
+            const matched = ads.find(a => 
+              a.sponsorName?.toLowerCase() === sponsorParam.toLowerCase() ||
+              a.title?.toLowerCase().includes(sponsorParam.toLowerCase())
+            );
+            if (matched) setSelectedSponsor(matched);
+          }
+        }
+      } catch (err) {
+        console.warn('URL routing parse error:', err);
+      }
+    };
+
+    handleUrlRouting();
+    window.addEventListener('popstate', handleUrlRouting);
+    return () => window.removeEventListener('popstate', handleUrlRouting);
+  }, [ads]);
   useEffect(() => { localStorage.setItem('tc_favorites_v3', JSON.stringify(favorites)); }, [favorites]);
   useEffect(() => { localStorage.setItem('tc_cart_v3', JSON.stringify(cartItems)); }, [cartItems]);
   useEffect(() => {
@@ -306,8 +335,48 @@ export default function App() {
 
   // Ad Banner Handlers
   const handleAdClick = (ad) => {
-    setAds(prev => prev.map(a => a.id === ad.id ? { ...a, clicks: a.clicks + 1 } : a));
-    showToast(`Visiting sponsor "${ad.sponsorName}"...`);
+    if (!ad) return;
+    setAds(prev => prev.map(a => a.id === ad.id ? { ...a, clicks: (a.clicks || 0) + 1 } : a));
+
+    // If ad specifies an external URL, open it in new tab
+    if (ad.url || ad.website || ad.externalLink) {
+      window.open(ad.url || ad.website || ad.externalLink, '_blank');
+      return;
+    }
+
+    setSelectedSponsor(ad);
+    setActiveTab('sponsor');
+
+    // Update browser URL query params so the page is directly shareable and linkable
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'sponsor');
+      if (ad.sponsorName) url.searchParams.set('sponsor', ad.sponsorName);
+      if (ad.discountCode) url.searchParams.set('offer', ad.discountCode);
+      window.history.pushState({}, '', url.toString());
+    } catch (e) {
+      console.warn('URL update failed:', e);
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackFromSponsor = () => {
+    setActiveTab('goods');
+    setSelectedSponsor(null);
+
+    // Clean up sponsor query params from URL
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('sponsor');
+      url.searchParams.delete('offer');
+      window.history.pushState({}, '', url.toString());
+    } catch (e) {
+      console.warn('URL cleanup failed:', e);
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleAddAd = (newAd) => {
@@ -416,59 +485,68 @@ export default function App() {
         setSearchQuery={setSearchQuery}
       />
 
-      {/* Hero Showcase */}
-      <Hero
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        openPostGoodsModal={() => setIsPostGoodsOpen(true)}
-        openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
-        openQuickUploadModal={() => setIsQuickUploadOpen(true)}
-      />
-
-      {/* Monetized Sponsored Business Ad Banner */}
-      <AdBanner
-        ads={ads}
-        onAdClick={handleAdClick}
-        openRegisterBusiness={() => setIsAuthModalOpen(true)}
-      />
-
-      {/* Trade Category Quick Bar */}
-      <TradeCategoryBar
-        selectedTrade={selectedTrade}
-        setSelectedTrade={(tradeId) => {
-          setSelectedTrade(tradeId);
-          if (tradeId !== 'all') {
-            setActiveTab('trades');
-          }
-        }}
-        tradeCategories={tradeCategories}
-      />
-
-      {/* Main Dynamic Body Switcher */}
-      <main className="flex-1">
-        {activeTab === 'goods' ? (
-          <GoodsMarketplace
-            goods={goods}
-            onSelectItem={(item) => setSelectedItemForDetail(item)}
-            onAddToCart={handleAddToCart}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            searchQuery={searchQuery}
+      {activeTab === 'sponsor' ? (
+        <SponsorPage
+          sponsor={selectedSponsor}
+          onBack={handleBackFromSponsor}
+        />
+      ) : (
+        <>
+          {/* Hero Showcase */}
+          <Hero
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
             openPostGoodsModal={() => setIsPostGoodsOpen(true)}
+            openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
             openQuickUploadModal={() => setIsQuickUploadOpen(true)}
           />
-        ) : (
-          <TradeDirectory
-            tradesmen={tradesmen}
-            selectedTrade={selectedTrade}
-            setSelectedTrade={setSelectedTrade}
-            onSelectTradesman={(pro) => setSelectedTradesmanForDetail(pro)}
-            onRequestQuote={(pro) => setTradesmanForQuote(pro)}
-            openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
-            searchQuery={searchQuery}
+
+          {/* Monetized Sponsored Business Ad Banner */}
+          <AdBanner
+            ads={ads}
+            onAdClick={handleAdClick}
+            openRegisterBusiness={() => setIsAuthModalOpen(true)}
           />
-        )}
-      </main>
+
+          {/* Trade Category Quick Bar */}
+          <TradeCategoryBar
+            selectedTrade={selectedTrade}
+            setSelectedTrade={(tradeId) => {
+              setSelectedTrade(tradeId);
+              if (tradeId !== 'all') {
+                setActiveTab('trades');
+              }
+            }}
+            tradeCategories={tradeCategories}
+          />
+
+          {/* Main Dynamic Body Switcher */}
+          <main className="flex-1">
+            {activeTab === 'goods' ? (
+              <GoodsMarketplace
+                goods={goods}
+                onSelectItem={(item) => setSelectedItemForDetail(item)}
+                onAddToCart={handleAddToCart}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
+                searchQuery={searchQuery}
+                openPostGoodsModal={() => setIsPostGoodsOpen(true)}
+                openQuickUploadModal={() => setIsQuickUploadOpen(true)}
+              />
+            ) : (
+              <TradeDirectory
+                tradesmen={tradesmen}
+                selectedTrade={selectedTrade}
+                setSelectedTrade={setSelectedTrade}
+                onSelectTradesman={(pro) => setSelectedTradesmanForDetail(pro)}
+                onRequestQuote={(pro) => setTradesmanForQuote(pro)}
+                openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
+                searchQuery={searchQuery}
+              />
+            )}
+          </main>
+        </>
+      )}
 
       {/* Footer */}
       <Footer

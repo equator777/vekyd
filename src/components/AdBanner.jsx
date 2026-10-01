@@ -14,7 +14,10 @@ export default function AdBanner({ ads, onAdClick, openRegisterBusiness }) {
       <div className="container mx-auto px-4">
         
         {/* Banner Card Container */}
-        <div className="relative rounded-3xl overflow-hidden border border-amber-500/30 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 shadow-2xl group">
+        <div 
+          onClick={() => onAdClick && onAdClick(currentAd)}
+          className="relative rounded-3xl overflow-hidden border border-amber-500/30 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 shadow-2xl group cursor-pointer hover:border-amber-400/60 transition-colors"
+        >
           
           {/* Background Image with Blur Overlay */}
           <div className="absolute inset-0 z-0">
@@ -70,16 +73,25 @@ export default function AdBanner({ ads, onAdClick, openRegisterBusiness }) {
             <div className="flex flex-col sm:flex-row md:flex-col items-stretch gap-3 shrink-0 w-full md:w-auto">
               
               <button
-                onClick={() => onAdClick(currentAd)}
-                className="btn btn-warm text-xs px-5 py-3 font-extrabold shadow-lg shadow-rose-500/30 flex items-center justify-center gap-2"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onAdClick) onAdClick(currentAd);
+                }}
+                className="btn btn-warm text-xs px-5 py-3 font-extrabold shadow-lg shadow-rose-500/30 flex items-center justify-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all"
+                title={`Visit ${currentAd.sponsorName || 'Sponsor'}`}
               >
-                <span>{currentAd.ctaText}</span>
+                <span>{currentAd.ctaText || 'Visit the Sponsor'}</span>
                 <ExternalLink className="w-4 h-4" />
               </button>
 
               <button
-                onClick={openRegisterBusiness}
-                className="btn bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-400/40 text-[11px] font-bold py-2 px-4 rounded-full flex items-center justify-center gap-1.5 transition-all"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (openRegisterBusiness) openRegisterBusiness();
+                }}
+                className="btn bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-400/40 text-[11px] font-bold py-2 px-4 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <IndianRupee className="w-3.5 h-3.5 text-amber-400" />
                 <span>Advertise Your Business (₹500/mo)</span>
