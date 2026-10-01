@@ -23,7 +23,7 @@ const useQueryParams = () => {
 /* -------------------------------------------------------------
    Main component
    ------------------------------------------------------------- */
-const SponsorPage = () => {
+const SponsorPage = ({ sponsor, onBack }) => {
   const query = useQueryParams();
 
   /* ---------- UI state ---------- */
@@ -189,7 +189,16 @@ const SponsorPage = () => {
 
             <a
               href="/"
-              style={styles.actionBtnSecondary}
+              onClick={(e) => {
+                if (onBack) {
+                  e.preventDefault();
+                  onBack();
+                }
+              }}
+              style={{
+                ...styles.actionBtnSecondary,
+                cursor: "pointer",
+              }}
             >
               Back to Marketplace
             </a>
@@ -316,6 +325,23 @@ const SponsorPage = () => {
           >
             {submitting ? "Submitting…" : "Submit Inquiry"}
           </button>
+
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onBack) {
+                e.preventDefault();
+                onBack();
+              }
+            }}
+            style={{
+              ...styles.actionBtnSecondary,
+              marginTop: "0.75rem",
+              cursor: "pointer",
+            }}
+          >
+            Back to Marketplace
+          </a>
         </div>
       )}
 
