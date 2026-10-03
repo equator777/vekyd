@@ -20,7 +20,6 @@ export default function PostGoodsModal({
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState([]);
-  const [video, setVideo] = useState('');
   const [formError, setFormError] = useState('');
 
   if (!isOpen) return null;
@@ -64,7 +63,6 @@ export default function PostGoodsModal({
       sellerAvatar: currentUser.avatar || DEFAULT_AVATAR_FALLBACK,
       image: images[0] || 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=800',
       images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=800'],
-      video: video || null,
       description: description || 'No detailed description provided.',
       postedDate: 'Just now',
       createdAt: now,
@@ -73,7 +71,7 @@ export default function PostGoodsModal({
         '30-Day Listing Validity',
         `Condition: ${condition}`,
         currentUser && currentUser.userType === 'business' ? 'Verified Business Listing' : 'Single Item Listing',
-        video ? 'Includes Product Video' : `${images.length} Photos Included`
+        `${images.length} Photo${images.length > 1 ? 's' : ''} Included`
       ],
       featured: false
     };
@@ -86,7 +84,6 @@ export default function PostGoodsModal({
     setOriginalPrice('');
     setDescription('');
     setImages([]);
-    setVideo('');
     setFormError('');
   };
 
@@ -272,15 +269,13 @@ export default function PostGoodsModal({
               </div>
             )}
 
-            {/* Product Media Uploader (Up to 3 Photos + 1 Video) */}
+            {/* Product Photo Uploader (Up to 3 Photos) */}
             <ProductMediaUploader
               images={images}
               onImagesChange={(newImgs) => {
                 setImages(newImgs);
                 if (newImgs.length > 0) setFormError('');
               }}
-              video={video}
-              onVideoChange={setVideo}
               maxImages={3}
               presetImages={sampleImages}
             />

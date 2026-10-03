@@ -4,51 +4,63 @@
  * Supports image and video uploads with real-time progress tracking.
  */
 
+import { compressImageToBlob } from './imageUtils';
+
 export const CLOUDINARY_CLOUD_NAME = 'kq0bjcc0';
 export const CLOUDINARY_UPLOAD_PRESET = 'vekyd_uploads';
 
 /**
  * Uploads a file (image or video) directly to Cloudinary
+ * Automatically pre-compresses photos in the browser (down to ~150-250 KB) before upload.
+ * Videos are uploaded directly with streaming integrity.
  * @param {File} file - File object from input[type="file"] or drag-and-drop
  * @param {Function} [onProgress] - Optional callback (percent: number) => void
  * @param {string} [resourceType='auto'] - 'image', 'video', or 'auto'
  * @returns {Promise<{ url: string, publicId: string, format: string, resourceType: string, bytes: number }>}
  */
-export function uploadToCloudinary(file, onProgress = null, resourceType = 'auto') {
+export async function uploadToCloudinary(file, onProgress = null, resourceType = 'auto') {
+  if (!file) {
+    throw new Error('No file provided for upload.');
+  }
+
+  // Auto-detect resourceType
+  let type = resourceType;
+  if (type === 'auto') {
+    if (file.type && file.type.startsWith('video/')) {
+      type = 'video';
+    } else {
+      type = 'image';
+    }
+  }
+
+  // Client-Side Pre-Compression for images (reduces 5-10MB phone camera files to ~150-250 KB)
+  let fileToUpload = file;
+  if (type === 'image') {
+    try {
+      fileToUpload = await compressImageToBlob(file, 1200, 1200, 0.82);
+    } catch (err) {
+      console.warn('Pre-compression skipped, using original file:', err);
+      fileToUpload = file;
+    }
+  }
+
+  // Safety validations
+  const maxImageBytes = 10 * 1024 * 1024;
+  const maxVideoBytes = 50 * 1024 * 1024;
+
+  if (type === 'image' && fileToUpload.size > maxImageBytes) {
+    throw new Error('Image file is too large. Maximum size is 10 MB.');
+  }
+
+  if (type === 'video' && fileToUpload.size > maxVideoBytes) {
+    throw new Error('Video file is too large. Maximum size is 50 MB.');
+  }
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${type}/upload`;
+
   return new Promise((resolve, reject) => {
-    if (!file) {
-      reject(new Error('No file provided for upload.'));
-      return;
-    }
-
-    // Auto-detect resourceType if auto
-    let type = resourceType;
-    if (type === 'auto') {
-      if (file.type.startsWith('video/')) {
-        type = 'video';
-      } else {
-        type = 'image';
-      }
-    }
-
-    // Validation: 10MB limit for images, 50MB limit for videos
-    const maxImageBytes = 10 * 1024 * 1024;
-    const maxVideoBytes = 50 * 1024 * 1024;
-
-    if (type === 'image' && file.size > maxImageBytes) {
-      reject(new Error('Image file is too large. Maximum size is 10 MB.'));
-      return;
-    }
-
-    if (type === 'video' && file.size > maxVideoBytes) {
-      reject(new Error('Video file is too large. Maximum size is 50 MB.'));
-      return;
-    }
-
-    const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${type}/upload`;
-
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', fileToUpload);
     formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
     const xhr = new XMLHttpRequest();

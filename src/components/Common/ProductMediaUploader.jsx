@@ -2,15 +2,13 @@ import React, { useState, useRef } from 'react';
 import { 
   Upload, 
   Image as ImageIcon, 
-  Video as VideoIcon, 
   X, 
-  Check, 
   Loader2, 
   Plus, 
-  Play, 
   AlertCircle, 
   Sparkles,
-  Link as LinkIcon
+  Link as LinkIcon,
+  MessageCircle
 } from 'lucide-react';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { processImageFile, handleImageError, DEFAULT_PRODUCT_FALLBACK } from '../../utils/imageUtils';
@@ -18,23 +16,16 @@ import { processImageFile, handleImageError, DEFAULT_PRODUCT_FALLBACK } from '..
 export default function ProductMediaUploader({
   images = [],
   onImagesChange,
-  video = '',
-  onVideoChange,
   maxImages = 3,
   presetImages = []
 }) {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [imageProgress, setImageProgress] = useState(0);
-  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
-  const [videoProgress, setVideoProgress] = useState(0);
   const [uploadError, setUploadError] = useState(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
-  const [showVideoUrlInput, setShowVideoUrlInput] = useState(false);
-  const [customVideoUrl, setCustomVideoUrl] = useState('');
 
   const imageInputRef = useRef(null);
-  const videoInputRef = useRef(null);
 
   // Handle Image File Selection (Single or Multiple up to maxImages)
   const handleImageFiles = async (e) => {
@@ -57,18 +48,16 @@ export default function ProductMediaUploader({
     for (let i = 0; i < filesToUpload.length; i++) {
       const file = filesToUpload[i];
       try {
-        // Attempt Cloudinary upload first
         const result = await uploadToCloudinary(file, (percent) => {
           setImageProgress(Math.round(((i + percent / 100) / filesToUpload.length) * 100));
         }, 'image');
         uploadedUrls.push(result.url);
       } catch (err) {
         console.warn('Cloudinary upload fallback to local compression:', err);
-        // Fallback to local canvas compression if network/preset issues occur
         try {
           const fallbackDataUrl = await processImageFile(file);
           uploadedUrls.push(fallbackDataUrl);
-        } catch (compErr) {
+        } catch {
           setUploadError('Could not process some image files. Please select valid JPEG or PNG files.');
         }
       }
@@ -113,54 +102,8 @@ export default function ProductMediaUploader({
     setUploadError(null);
   };
 
-  // Handle Video File Selection (1 Video up to 50MB)
-  const handleVideoFile = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('video/')) {
-      setUploadError('Please select a valid video file (MP4, WebM, or MOV).');
-      return;
-    }
-
-    setIsUploadingVideo(true);
-    setUploadError(null);
-    setVideoProgress(5);
-
-    try {
-      const result = await uploadToCloudinary(file, (percent) => {
-        setVideoProgress(percent);
-      }, 'video');
-      onVideoChange(result.url);
-    } catch (err) {
-      console.error('Video upload failed:', err);
-      setUploadError(err.message || 'Failed to upload video to Cloudinary. Please try again.');
-    } finally {
-      setIsUploadingVideo(false);
-      setVideoProgress(0);
-      if (videoInputRef.current) {
-        videoInputRef.current.value = '';
-      }
-    }
-  };
-
-  // Remove Video
-  const handleRemoveVideo = () => {
-    onVideoChange('');
-  };
-
-  // Handle Video URL Add
-  const handleAddVideoUrl = (e) => {
-    e.preventDefault();
-    if (!customVideoUrl.trim()) return;
-    onVideoChange(customVideoUrl.trim());
-    setCustomVideoUrl('');
-    setShowVideoUrlInput(false);
-    setUploadError(null);
-  };
-
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       
       {/* Upload Error Banner */}
       {uploadError && (
@@ -177,9 +120,7 @@ export default function ProductMediaUploader({
         </div>
       )}
 
-      {/* ======================================================== */}
-      {/* SECTION 1: PRODUCT PHOTOS (UP TO 3)                       */}
-      {/* ======================================================== */}
+      {/* Main Photo Uploader Box */}
       <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30 space-y-3">
         <div className="flex items-center justify-between">
           <label className="text-xs font-bold text-white flex items-center gap-2">
@@ -270,7 +211,7 @@ export default function ProductMediaUploader({
               {isUploadingImage ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>Uploading to Cloudinary ({imageProgress}%)...</span>
+                  <span>Compressing &amp; Uploading ({imageProgress}%)...</span>
                 </>
               ) : (
                 <>
@@ -290,7 +231,7 @@ export default function ProductMediaUploader({
                 <LinkIcon className="w-3 h-3" />
                 <span>{showUrlInput ? 'Hide URL input' : 'Paste web image URL instead'}</span>
               </button>
-              <span>Cloud Storage Enabled ⚡</span>
+              <span className="text-[10px] text-emerald-400 font-semibold">⚡ Auto-Compressed (~200KB)</span>
             </div>
 
             {/* Custom URL Input Form */}
@@ -331,113 +272,13 @@ export default function ProductMediaUploader({
             )}
           </div>
         )}
-      </div>
 
-      {/* ======================================================== */}
-      {/* SECTION 2: PRODUCT VIDEO (1 OPTIONAL VIDEO)                */}
-      {/* ======================================================== */}
-      <div className="p-4 rounded-2xl bg-slate-900/90 border border-purple-500/30 space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-white flex items-center gap-2">
-            <VideoIcon className="w-4 h-4 text-purple-400" />
-            <span>Product Showcase Video (Optional)</span>
-          </label>
-          <span className="text-[10px] text-gray-400">1 Video (Max 50 MB)</span>
+        {/* WhatsApp Video Walkthrough Note */}
+        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[11px] flex items-center gap-2">
+          <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Need to share a video? Buyers can request live walkthrough videos from you directly over WhatsApp!</span>
         </div>
 
-        {/* Hidden File Input for Video */}
-        <input
-          ref={videoInputRef}
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime"
-          onChange={handleVideoFile}
-          className="hidden"
-        />
-
-        {/* Video Preview Player */}
-        {video ? (
-          <div className="relative rounded-xl overflow-hidden bg-black/80 border border-purple-500/40 p-2 space-y-2">
-            <video
-              src={video}
-              controls
-              className="w-full max-h-56 rounded-lg bg-black object-contain"
-            />
-            
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
-                <Check className="w-3.5 h-3.5" /> Video Attached &amp; Streamable
-              </span>
-              <button
-                type="button"
-                onClick={handleRemoveVideo}
-                className="btn bg-rose-600 hover:bg-rose-500 text-white text-[11px] py-1 px-2.5 font-bold rounded-lg transition-colors flex items-center gap-1"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Remove Video</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* Video Upload Actions */
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => videoInputRef.current?.click()}
-              disabled={isUploadingVideo}
-              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-600 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md shadow-purple-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer border border-purple-400/30"
-            >
-              {isUploadingVideo ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>Uploading Video to Cloudinary ({videoProgress}%)...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 text-purple-300 fill-purple-300" />
-                  <span>🎬 UPLOAD SHORT VIDEO CLIP (MP4 / MOV)</span>
-                </>
-              )}
-            </button>
-
-            {/* Video Progress Bar if uploading */}
-            {isUploadingVideo && (
-              <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-purple-500/30">
-                <div 
-                  className="bg-gradient-to-r from-purple-500 to-cyan-400 h-2 rounded-full transition-all duration-300"
-                  style={{ width: `${videoProgress}%` }}
-                />
-              </div>
-            )}
-
-            <div className="flex items-center justify-between text-[11px] pt-1 text-gray-400">
-              <button
-                type="button"
-                onClick={() => setShowVideoUrlInput(!showVideoUrlInput)}
-                className="flex items-center gap-1 text-purple-300 hover:text-purple-200 transition-colors"
-              >
-                <LinkIcon className="w-3 h-3" />
-                <span>{showVideoUrlInput ? 'Hide URL input' : 'Paste video URL instead'}</span>
-              </button>
-              <span className="text-[10px]">Cloud Video CDN 🚀</span>
-            </div>
-
-            {/* Video URL Input Form */}
-            {showVideoUrlInput && (
-              <form onSubmit={handleAddVideoUrl} className="flex gap-2 pt-1 animate-fade-in">
-                <input
-                  type="url"
-                  placeholder="https://example.com/video.mp4"
-                  value={customVideoUrl}
-                  onChange={(e) => setCustomVideoUrl(e.target.value)}
-                  className="input-field text-xs py-1.5 flex-1"
-                />
-                <button type="submit" className="btn btn-primary text-xs py-1.5 px-3 font-bold">
-                  Attach
-                </button>
-              </form>
-            )}
-          </div>
-        )}
       </div>
 
     </div>

@@ -11,8 +11,7 @@ import {
   PlusCircle,
   Clock,
   Building2,
-  Image as ImageIcon,
-  Video as VideoIcon
+  Image as ImageIcon
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
@@ -255,21 +254,13 @@ export default function GoodsMarketplace({
                       </div>
                     )}
 
-                    {/* Media Count Indicators */}
-                    {((item.images && item.images.length > 1) || item.video) && (
+                    {/* Photo Count Indicator */}
+                    {item.images && item.images.length > 1 && (
                       <div className="absolute bottom-3 left-3 flex items-center gap-1.5 z-10 pointer-events-none">
-                        {item.images && item.images.length > 1 && (
-                          <span className="badge bg-black/80 backdrop-blur-sm text-cyan-300 border border-cyan-400/40 text-[10px] font-bold flex items-center gap-1 shadow-md">
-                            <ImageIcon className="w-3 h-3" />
-                            {item.images.length}
-                          </span>
-                        )}
-                        {item.video && (
-                          <span className="badge bg-purple-950/90 backdrop-blur-sm text-purple-200 border border-purple-400/40 text-[10px] font-bold flex items-center gap-1 shadow-md">
-                            <VideoIcon className="w-3 h-3 text-purple-300" />
-                            Video
-                          </span>
-                        )}
+                        <span className="badge bg-black/80 backdrop-blur-sm text-cyan-300 border border-cyan-400/40 text-[10px] font-bold flex items-center gap-1 shadow-md">
+                          <ImageIcon className="w-3 h-3" />
+                          {item.images.length}
+                        </span>
                       </div>
                     )}
 
