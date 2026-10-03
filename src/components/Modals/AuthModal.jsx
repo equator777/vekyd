@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { X, User, Lock, Mail, Phone, ShieldCheck, Building2, AlertCircle } from 'lucide-react';
+import { X, User, Lock, Mail, Phone, ShieldCheck, Building2, AlertCircle, CheckCircle, MessageSquare } from 'lucide-react';
 import { TRADE_CATEGORIES } from '../../data/initialData';
 import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
 // Active Google Apps Script Web App Deployment URL
 const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
+
+// Official Vekyd WhatsApp support number (without + or spaces)
+const VEKYD_OFFICIAL_WHATSAPP = "918485883994";
 
 export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tradeCategories }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -18,6 +21,12 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
   const [businessName, setBusinessName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
+  // Handshake State
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [enteredOtp, setEnteredOtp] = useState('');
+  const [isOtpSent, setIsOtpSent] = useState(false);
+  const [isPhoneVerified, setIsPhoneVerified] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -25,6 +34,43 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
 
   const categoriesList = tradeCategories && tradeCategories.length > 0 ? tradeCategories : TRADE_CATEGORIES;
 
+  // 1. Generate handshake code and open WhatsApp
+  const handleInitiateWhatsAppHandshake = () => {
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setErrorMsg('Please enter a valid 10-digit Indian mobile number first.');
+      return;
+    }
+
+    setErrorMsg('');
+    const code = Math.floor(1000 + Math.random() * 9000).toString();
+    setGeneratedOtp(code);
+    setIsOtpSent(true);
+
+    const messageText = encodeURIComponent(
+      `Hi Vekyd, my verification code is ${code} to activate account for ${name || 'User'} (${cleanPhone}).`
+    );
+    const waUrl = `https://wa.me/${VEKYD_OFFICIAL_WHATSAPP}?text=${messageText}`;
+
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  // 2. Validate handshake code
+  const handleVerifyOtp = () => {
+    if (!enteredOtp.trim()) {
+      setErrorMsg('Please enter the 4-digit code shown or sent in your WhatsApp.');
+      return;
+    }
+
+    if (enteredOtp.trim() === generatedOtp.trim()) {
+      setIsPhoneVerified(true);
+      setErrorMsg('');
+    } else {
+      setErrorMsg('Invalid verification code. Please check your message and re-enter.');
+    }
+  };
+
+  // 3. Complete Registration / Login
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -48,7 +94,12 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
 
       const cleanPhone = phone.replace(/\D/g, '');
       if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
-        setErrorMsg('Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).');
+        setErrorMsg('Please enter a valid 10-digit Indian mobile number.');
+        return;
+      }
+
+      if (!isPhoneVerified) {
+        setErrorMsg('Please complete WhatsApp mobile verification before registering.');
         return;
       }
     }
@@ -66,6 +117,7 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
       name: cleanName,
       email: cleanEmail,
       phone: cleanPhone,
+      phoneVerified: isPhoneVerified,
       userType: accountType,
       role: accountType === 'business'
         ? 'Verified Business Member (₹500/mo)'
@@ -108,7 +160,7 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
       try {
         result = await response.json();
       } catch (jsonErr) {
-        console.warn('Redirect obscured response body, evaluating session fallback');
+        console.warn('Redirect obscured response body');
       }
 
       if (result && result.success && result.user) {
@@ -139,6 +191,10 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
   const resetForm = () => {
     setPassword('');
     setPhone('');
+    setGeneratedOtp('');
+    setEnteredOtp('');
+    setIsOtpSent(false);
+    setIsPhoneVerified(false);
     setErrorMsg('');
   };
 
@@ -173,7 +229,9 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
             </span>
             <p className="text-xs text-gray-400">{user.email}</p>
             {user.phone && (
-              <p className="text-xs text-gray-400 mt-0.5 mb-6">+91 {user.phone}</p>
+              <p className="text-xs text-emerald-400 mt-1 font-semibold flex items-center justify-center gap-1">
+                <CheckCircle className="w-3.5 h-3.5" /> +91 {user.phone} (Verified)
+              </p>
             )}
 
             <button
@@ -280,27 +338,78 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                 </div>
               )}
 
+              {/* Mobile Input + WhatsApp Handshake Verification */}
               {isRegister && (
-                <div>
-                  <label className="label">Mobile / WhatsApp Number *</label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 select-none">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      required
-                      maxLength={10}
-                      placeholder="9876543210"
-                      value={phone}
-                      onChange={(e) => {
-                        setPhone(e.target.value.replace(/\D/g, ''));
-                        setErrorMsg('');
-                      }}
-                      disabled={loading}
-                      className="input-field pl-12"
-                    />
+                <div className="space-y-2">
+                  <label className="label flex items-center justify-between">
+                    <span>Mobile / WhatsApp Number *</span>
+                    {isPhoneVerified && (
+                      <span className="text-emerald-400 text-xs font-bold flex items-center gap-1">
+                        <CheckCircle className="w-3.5 h-3.5" /> Verified
+                      </span>
+                    )}
+                  </label>
+
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 select-none">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        required
+                        maxLength={10}
+                        placeholder="9876543210"
+                        value={phone}
+                        onChange={(e) => {
+                          setPhone(e.target.value.replace(/\D/g, ''));
+                          setIsPhoneVerified(false);
+                          setIsOtpSent(false);
+                          setErrorMsg('');
+                        }}
+                        disabled={loading || isPhoneVerified}
+                        className="input-field pl-12"
+                      />
+                    </div>
+
+                    {!isPhoneVerified && (
+                      <button
+                        type="button"
+                        onClick={handleInitiateWhatsAppHandshake}
+                        disabled={loading || phone.length !== 10}
+                        className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 shrink-0 flex items-center gap-1.5"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>{isOtpSent ? 'Resend' : 'Verify'}</span>
+                      </button>
+                    )}
                   </div>
+
+                  {/* Verification Code Box (Appears after clicking Verify) */}
+                  {isOtpSent && !isPhoneVerified && (
+                    <div className="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl space-y-2 animate-fade-in mt-2">
+                      <p className="text-[11px] text-emerald-200">
+                        WhatsApp opened with verification code: <strong className="text-white text-xs">{generatedOtp}</strong>. Send the message on WhatsApp, then enter that 4-digit code below:
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          maxLength={4}
+                          placeholder="4-digit code"
+                          value={enteredOtp}
+                          onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, ''))}
+                          className="input-field text-center tracking-widest font-mono font-bold"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleVerifyOtp}
+                          className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-900 text-xs font-extrabold px-4 shrink-0"
+                        >
+                          Confirm
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
