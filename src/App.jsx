@@ -28,7 +28,7 @@ import { trackVisitor } from './utils/visitorTracker';
 import { INITIAL_GOODS, INITIAL_TRADESMEN, INITIAL_USERS, INITIAL_ADS, TRADE_CATEGORIES } from './data/initialData';
 import initialJsonData from './data/initialData.json';
 import { triggerAutoGitHubSync } from './utils/githubSync';
-import { deleteUserFromGoogleSheets } from './utils/googleSheetSync';
+import { deleteUserFromGoogleSheets, fetchUsersFromGoogleSheets } from './utils/googleSheetSync';
 import { Sparkles } from 'lucide-react';
 
 const sanitizeCurrency = (data) => {
@@ -264,6 +264,53 @@ export default function App() {
       }
     });
   };
+
+  // Live synchronization with Google Sheets User Database
+  const handleSyncUsersFromGoogleSheets = async (silent = false) => {
+    try {
+      const liveUsers = await fetchUsersFromGoogleSheets();
+      if (liveUsers && liveUsers.length > 0) {
+        setUsers(prev => {
+          const map = new Map();
+          // Seed with current users
+          prev.forEach(u => {
+            const key = (u.email || u.id || '').toLowerCase();
+            if (key) map.set(key, u);
+          });
+          // Merge live users from Google Sheets
+          liveUsers.forEach(u => {
+            const key = (u.email || u.id || '').toLowerCase();
+            if (key) {
+              map.set(key, { ...map.get(key), ...u });
+            }
+          });
+          const merged = Array.from(map.values());
+          localStorage.setItem('tc_users_v3', JSON.stringify(merged));
+          return merged;
+        });
+        if (!silent) {
+          showToast(`✓ Synced ${liveUsers.length} accounts from Google Sheet!`);
+        }
+      } else if (!silent) {
+        showToast('Google Sheet sync complete (Up to date)');
+      }
+    } catch (err) {
+      console.warn('Google Sheet sync error:', err);
+      if (!silent) showToast('Sync check finished');
+    }
+  };
+
+  // Auto-sync users on initial startup
+  useEffect(() => {
+    handleSyncUsersFromGoogleSheets(true);
+  }, []);
+
+  // Auto-sync users whenever Admin Panel is opened
+  useEffect(() => {
+    if (isAdminModalOpen) {
+      handleSyncUsersFromGoogleSheets(true);
+    }
+  }, [isAdminModalOpen]);
 
   // User & Admin Handlers
   const handleAddUser = (newUser) => {
@@ -656,6 +703,7 @@ export default function App() {
         onAddUser={handleAddUser}
         onDeleteUser={handleDeleteUser}
         onToggleBusinessTier={handleToggleBusinessTier}
+        onSyncGoogleSheets={handleSyncUsersFromGoogleSheets}
         goods={goods}
         onAddGoods={handleAddGoods}
         onUpdateGoods={handleUpdateGoods}

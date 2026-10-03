@@ -202,7 +202,59 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 4: Public Property Lead Submission
+    // Branch 4: Delete User From Google Sheet
+    // -------------------------------------------------------------
+    if (action === "deleteuser") {
+      var emailToDelete = (data.email || "").toString().trim().toLowerCase();
+      var phoneToDelete = (data.phone || "").toString().trim().replace(/[^0-9]/g, "");
+      var idToDelete = (data.userId || data.id || "").toString().trim();
+
+      // Normalize phone if provided
+      if (phoneToDelete.length === 12 && phoneToDelete.startsWith("91")) {
+        phoneToDelete = phoneToDelete.slice(2);
+      } else if (phoneToDelete.length === 11 && phoneToDelete.startsWith("0")) {
+        phoneToDelete = phoneToDelete.slice(1);
+      }
+
+      var sheet = getUsersSheet();
+      var lastRow = sheet.getLastRow();
+      var deletedCount = 0;
+
+      if (lastRow > 1) {
+        var dataRange = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+
+        // Loop backwards so row deletions don't distort indices
+        for (var i = dataRange.length - 1; i >= 0; i--) {
+          var rowUserId = String(dataRange[i][1] || "").trim(); // Col B (User ID)
+          var rowEmail = String(dataRange[i][3] || "").trim().toLowerCase(); // Col D (Email)
+          var rowPhone = String(dataRange[i][4] || "").replace(/[^0-9]/g, ""); // Col E (Phone)
+
+          if (rowPhone.length === 12 && rowPhone.startsWith("91")) {
+            rowPhone = rowPhone.slice(2);
+          } else if (rowPhone.length === 11 && rowPhone.startsWith("0")) {
+            rowPhone = rowPhone.slice(1);
+          }
+
+          var matchesId = idToDelete && rowUserId === idToDelete;
+          var matchesEmail = emailToDelete && rowEmail === emailToDelete;
+          var matchesPhone = phoneToDelete && rowPhone === phoneToDelete;
+
+          if (matchesId || matchesEmail || matchesPhone) {
+            sheet.deleteRow(i + 2); // +2 for 1-based index and header row
+            deletedCount++;
+          }
+        }
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        deletedCount: deletedCount,
+        message: deletedCount > 0 ? "User removed from Google Sheet" : "User not found"
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // -------------------------------------------------------------
+    // Branch 5: Public Property Lead Submission
     // -------------------------------------------------------------
     var leadsSheet = ss.getSheetByName("Leads") || ss.getSheets()[0];
     leadsSheet.appendRow([

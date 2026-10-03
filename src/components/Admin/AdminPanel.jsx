@@ -41,6 +41,7 @@ export default function AdminPanel({
   onAddUser,
   onDeleteUser,
   onToggleBusinessTier,
+  onSyncGoogleSheets,
   goods,
   onAddGoods,
   onUpdateGoods,
@@ -550,13 +551,27 @@ export default function AdminPanel({
                 />
               </div>
 
-              <button
-                onClick={() => setIsAddUserOpen(true)}
-                className="btn btn-primary text-xs py-2 px-4 font-bold shrink-0"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Add New User</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {onSyncGoogleSheets && (
+                  <button
+                    type="button"
+                    onClick={() => onSyncGoogleSheets(false)}
+                    className="btn bg-emerald-600 hover:bg-emerald-500 text-white text-xs py-2 px-3 font-bold flex items-center gap-1.5 shadow-md shadow-emerald-500/20"
+                    title="Fetch latest registered users from Google Sheet"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Sync Google Sheet</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setIsAddUserOpen(true)}
+                  className="btn btn-primary text-xs py-2 px-4 font-bold shrink-0"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Add New User</span>
+                </button>
+              </div>
             </div>
 
             {/* Add User Form */}
