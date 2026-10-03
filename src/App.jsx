@@ -243,7 +243,7 @@ export default function App() {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
   };
 
-  // Helper for Instant Live GitHub Sync & Netlify Deployment
+  // Helper for Instant Live GitHub Sync & Netlify Deployment (Used only for content)
   const syncLiveToGitHub = (updatedUsers = users, updatedGoods = goods, updatedTradesmen = tradesmen, updatedAds = ads, updatedCategories = tradeCategories, msg) => {
     triggerAutoGitHubSync({
       users: updatedUsers,
@@ -570,6 +570,7 @@ export default function App() {
       <Footer
         setSelectedTrade={setSelectedTrade}
         setActiveTab={setActiveTab}
+        openContactModal={() => setIsContactModalOpen(true)}
       />
 
       {/* Modals & Drawers */}
@@ -611,6 +612,7 @@ export default function App() {
         tradesman={tradesmanForQuote}
       />
 
+      {/* Auth Modal with Isolated Session State */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
@@ -620,12 +622,7 @@ export default function App() {
           setUser(u);
           setUsers(prev => {
             const exists = prev.some(existing => existing.id === u.id);
-            if (!exists) {
-              const updatedUsers = [u, ...prev];
-              syncLiveToGitHub(updatedUsers, goods, tradesmen, ads, tradeCategories, `auth: register new user "${u.name}" (${u.userType})`);
-              return updatedUsers;
-            }
-            return prev;
+            return exists ? prev : [u, ...prev];
           });
           showToast(`Logged in as ${u.name}`);
         }}
