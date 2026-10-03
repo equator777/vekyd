@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
-import { X, UserCheck, Wrench, Sparkles, ShieldCheck, Hammer } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, UserCheck, Wrench, Sparkles, ShieldCheck, Hammer, AlertCircle } from 'lucide-react';
 import { TRADE_CATEGORIES } from '../../data/initialData';
 import ImageUploader from '../Common/ImageUploader';
 import { DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
-export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, tradeCategories }) {
-  const [name, setName] = useState('');
+export default function RegisterTradeModal({
+  isOpen,
+  onClose,
+  onRegisterTrade,
+  tradeCategories,
+  currentUser,
+  openAuthModal
+}) {
+  const [name, setName] = useState(currentUser?.name || '');
   const [tradeCategory, setTradeCategory] = useState('welder');
   const [customTradeCategory, setCustomTradeCategory] = useState('');
   const [title, setTitle] = useState('');
@@ -13,10 +20,18 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
   const [hourlyRate, setHourlyRate] = useState('');
   const [location, setLocation] = useState('Denver, CO');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(currentUser?.email || '');
   const [bio, setBio] = useState('');
   const [skills, setSkills] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatar || '');
+
+  useEffect(() => {
+    if (currentUser) {
+      if (!name) setName(currentUser.name || '');
+      if (!email) setEmail(currentUser.email || '');
+      if (!avatarUrl && currentUser.avatar) setAvatarUrl(currentUser.avatar);
+    }
+  }, [currentUser]);
 
   if (!isOpen) return null;
 
@@ -24,6 +39,10 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!currentUser) {
+      if (openAuthModal) openAuthModal();
+      return;
+    }
     if (!name || !title || !hourlyRate) return;
 
     const finalTradeCategory = tradeCategory === 'other' 
@@ -32,7 +51,8 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
 
     const newTradesman = {
       id: `t-custom-${Date.now()}`,
-      name,
+      userId: currentUser.id,
+      name: name.trim() || currentUser.name || 'Registered Pro',
       tradeCategory: finalTradeCategory,
       title,
       experienceYears: Number(experienceYears) || 5,
@@ -41,7 +61,7 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
       rating: 5.0,
       reviewCount: 1,
       verificationStatus: 'Verified Pro',
-      avatar: avatarUrl || DEFAULT_AVATAR_FALLBACK,
+      avatar: avatarUrl || currentUser.avatar || DEFAULT_AVATAR_FALLBACK,
       bio: bio || 'Professional skilled trade specialist ready for quality contracts and jobs.',
       skills: skills ? skills.split(',').map(s => s.trim()) : ['Quality Workmanship', 'Licensed Specialist'],
       portfolio: [
@@ -49,7 +69,7 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
         'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=600'
       ],
       phone: phone || '(555) 019-2834',
-      email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
+      email: email.trim() || currentUser.email || `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
       availableNow: true
     };
 
@@ -90,8 +110,40 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
           </div>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Require registration to offer services */}
+        {!currentUser ? (
+          <div className="p-5 rounded-2xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-200 text-xs space-y-3 animate-fade-in mb-4">
+            <div className="flex items-center gap-2 font-bold text-sm text-cyan-300">
+              <AlertCircle className="w-5 h-5 shrink-0 text-cyan-400" />
+              <span>Registration Required to Offer Services</span>
+            </div>
+            <p className="leading-relaxed">
+              Only registered members can offer services and register as certified skilled trade professionals. Please register an account or log in to create your trade profile.
+            </p>
+            <div className="pt-2 flex flex-col sm:flex-row items-center gap-2 border-t border-cyan-500/20">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  if (openAuthModal) openAuthModal();
+                }}
+                className="btn bg-cyan-600 hover:bg-cyan-500 text-white text-xs py-2 px-4 font-bold w-full sm:w-auto justify-center"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Register or Log In</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn btn-secondary text-xs py-2 px-4 w-full sm:w-auto justify-center"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Form */
+          <form onSubmit={handleSubmit} className="space-y-4">
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -256,6 +308,7 @@ export default function RegisterTradeModal({ isOpen, onClose, onRegisterTrade, t
           </div>
 
         </form>
+        )}
 
       </div>
     </div>

@@ -151,6 +151,32 @@ export default function App() {
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isQuickUploadOpen, setIsQuickUploadOpen] = useState(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState(true);
+  const [pendingAction, setPendingAction] = useState(null);
+
+  const handleOpenPostGoodsModal = () => {
+    if (!user) {
+      showToast('⚠️ Please register or log in to list products for sale');
+      setPendingAction('postGoods');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    if (user.userType === 'general' && currentUserActiveGoodsCount >= 1) {
+      showToast('⚠️ General Tier Limit Reached (1 Item Max). Upgrade to Business!');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsPostGoodsOpen(true);
+  };
+
+  const handleOpenRegisterTradeModal = () => {
+    if (!user) {
+      showToast('⚠️ Please register or log in to offer services or register your trade');
+      setPendingAction('registerTrade');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsRegisterTradeOpen(true);
+  };
 
   // Global window handler for Admin Prompt
   useEffect(() => {
@@ -468,8 +494,8 @@ export default function App() {
         cartCount={cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}
         setIsCartOpen={setIsCartOpen}
         favoritesCount={favorites.length}
-        openPostGoodsModal={() => setIsPostGoodsOpen(true)}
-        openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
+        openPostGoodsModal={handleOpenPostGoodsModal}
+        openRegisterTradeModal={handleOpenRegisterTradeModal}
         openAuthModal={() => setIsAuthModalOpen(true)}
         openAdminModal={() => setIsAdminModalOpen(true)}
         openQuickUploadModal={() => setIsQuickUploadOpen(true)}
@@ -491,8 +517,8 @@ export default function App() {
           <Hero
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            openPostGoodsModal={() => setIsPostGoodsOpen(true)}
-            openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
+            openPostGoodsModal={handleOpenPostGoodsModal}
+            openRegisterTradeModal={handleOpenRegisterTradeModal}
             openQuickUploadModal={() => setIsQuickUploadOpen(true)}
           />
 
@@ -525,7 +551,7 @@ export default function App() {
                 favorites={favorites}
                 onToggleFavorite={handleToggleFavorite}
                 searchQuery={searchQuery}
-                openPostGoodsModal={() => setIsPostGoodsOpen(true)}
+                openPostGoodsModal={handleOpenPostGoodsModal}
                 openQuickUploadModal={() => setIsQuickUploadOpen(true)}
               />
             ) : (
@@ -535,7 +561,7 @@ export default function App() {
                 setSelectedTrade={setSelectedTrade}
                 onSelectTradesman={(pro) => setSelectedTradesmanForDetail(pro)}
                 onRequestQuote={(pro) => setTradesmanForQuote(pro)}
-                openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
+                openRegisterTradeModal={handleOpenRegisterTradeModal}
                 searchQuery={searchQuery}
               />
             )}
@@ -565,6 +591,8 @@ export default function App() {
         onClose={() => setIsRegisterTradeOpen(false)}
         onRegisterTrade={handleRegisterTrade}
         tradeCategories={tradeCategories}
+        currentUser={user}
+        openAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       <ItemDetailModal
@@ -589,7 +617,10 @@ export default function App() {
 
       <AuthModal
         isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setPendingAction(null);
+        }}
         user={user}
         tradeCategories={tradeCategories}
         onLogin={(u) => {
@@ -604,6 +635,13 @@ export default function App() {
             return prev;
           });
           showToast(`Logged in as ${u.name}`);
+          if (pendingAction === 'postGoods') {
+            setPendingAction(null);
+            setIsPostGoodsOpen(true);
+          } else if (pendingAction === 'registerTrade') {
+            setPendingAction(null);
+            setIsRegisterTradeOpen(true);
+          }
         }}
         onLogout={() => {
           setUser(null);
@@ -668,8 +706,8 @@ export default function App() {
       <QuickUploadModal
         isOpen={isQuickUploadOpen}
         onClose={() => setIsQuickUploadOpen(false)}
-        openPostGoodsModal={() => setIsPostGoodsOpen(true)}
-        openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
+        openPostGoodsModal={handleOpenPostGoodsModal}
+        openRegisterTradeModal={handleOpenRegisterTradeModal}
       />
 
       <SafetyWarningModal
@@ -683,15 +721,8 @@ export default function App() {
         setActiveTab={setActiveTab}
         cartCount={cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}
         setIsCartOpen={setIsCartOpen}
-        openPostGoodsModal={() => {
-          if (user && user.userType === 'general' && currentUserActiveGoodsCount >= 1) {
-            showToast('⚠️ General Tier Limit Reached (1 Item Max). Upgrade to Business!');
-            setIsAuthModalOpen(true);
-          } else {
-            setIsPostGoodsOpen(true);
-          }
-        }}
-        openRegisterTradeModal={() => setIsRegisterTradeOpen(true)}
+        openPostGoodsModal={handleOpenPostGoodsModal}
+        openRegisterTradeModal={handleOpenRegisterTradeModal}
         openQuickUploadModal={() => setIsQuickUploadOpen(true)}
         openAuthModal={() => setIsAuthModalOpen(true)}
         user={user}

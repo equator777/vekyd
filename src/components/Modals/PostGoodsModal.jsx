@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X, Plus, Sparkles, AlertCircle, Building2, Clock, CheckCircle2 } from 'lucide-react';
+import { X, Plus, Sparkles, AlertCircle, Building2, Clock, CheckCircle2, UserCheck } from 'lucide-react';
 import ImageUploader from '../Common/ImageUploader';
 import { GOODS_CATEGORIES } from '../../data/initialData';
+import { DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
 export default function PostGoodsModal({
   isOpen,
@@ -27,6 +28,10 @@ export default function PostGoodsModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!currentUser) {
+      if (openAuthModal) openAuthModal();
+      return;
+    }
     if (isGeneralUserLimitReached) return;
     if (!title || !price) return;
 
@@ -41,12 +46,12 @@ export default function PostGoodsModal({
       originalPrice: originalPrice ? Number(originalPrice) : null,
       condition,
       location: location.trim() || 'Local Area',
-      sellerName: currentUser ? currentUser.name : 'Registered Member',
-      sellerId: currentUser ? currentUser.id : 'u-guest',
-      sellerType: currentUser ? (currentUser.userType || 'general') : 'general',
-      sellerRole: currentUser ? currentUser.role : 'General Seller',
+      sellerName: currentUser.name || 'Registered Member',
+      sellerId: currentUser.id,
+      sellerType: currentUser.userType || 'general',
+      sellerRole: currentUser.role || (currentUser.userType === 'business' ? 'Verified Business' : 'General Seller'),
       sellerRating: 5.0,
-      sellerAvatar: currentUser ? currentUser.avatar : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200',
+      sellerAvatar: currentUser.avatar || DEFAULT_AVATAR_FALLBACK,
       image: imageUrl || 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=800',
       description: description || 'No detailed description provided.',
       postedDate: 'Just now',
@@ -100,8 +105,38 @@ export default function PostGoodsModal({
           </div>
         </div>
 
-        {/* Rule Warning if 1-item limit reached */}
-        {isGeneralUserLimitReached ? (
+        {/* Require registration to sell */}
+        {!currentUser ? (
+          <div className="p-5 rounded-2xl bg-indigo-500/15 border border-indigo-500/40 text-indigo-200 text-xs space-y-3 animate-fade-in mb-4">
+            <div className="flex items-center gap-2 font-bold text-sm text-indigo-300">
+              <AlertCircle className="w-5 h-5 shrink-0 text-indigo-400" />
+              <span>Registration Required to Sell</span>
+            </div>
+            <p className="leading-relaxed">
+              Only registered members can list products for sale on the marketplace. Please register an account or log in to create and manage your product listings.
+            </p>
+            <div className="pt-2 flex flex-col sm:flex-row items-center gap-2 border-t border-indigo-500/20">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  if (openAuthModal) openAuthModal();
+                }}
+                className="btn btn-primary text-xs py-2 px-4 font-bold w-full sm:w-auto justify-center"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Register or Log In</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn btn-secondary text-xs py-2 px-4 w-full sm:w-auto justify-center"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : isGeneralUserLimitReached ? (
           <div className="p-5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs space-y-3 animate-fade-in mb-4">
             <div className="flex items-center gap-2 font-bold text-sm text-amber-300">
               <AlertCircle className="w-5 h-5 shrink-0 text-amber-400" />
