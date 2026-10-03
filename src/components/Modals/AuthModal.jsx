@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { X, User, Lock, Mail, ShieldCheck, Building2, CheckCircle2, IndianRupee, Sparkles } from 'lucide-react';
+import { X, User, Lock, Mail, ShieldCheck, Building2, AlertCircle } from 'lucide-react';
 import { TRADE_CATEGORIES } from '../../data/initialData';
 import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
+const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
+
 export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tradeCategories }) {
   const [isRegister, setIsRegister] = useState(false);
-  const [accountType, setAccountType] = useState('general'); // 'general' | 'business' | 'trade'
+  const [accountType, setAccountType] = useState('general');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,48 +16,93 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
   const [businessName, setBusinessName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
   if (!isOpen) return null;
 
   const categoriesList = tradeCategories && tradeCategories.length > 0 ? tradeCategories : TRADE_CATEGORIES;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
+
     if (user) {
       onLogout();
       onClose();
       return;
     }
 
-    const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-    const now = Date.now();
+    if (!email.trim() || !password.trim()) {
+      setErrorMsg('Please enter both email and password.');
+      return;
+    }
 
-    const newUser = {
-      id: `u-${now}`,
-      name: name || (accountType === 'business' ? (businessName || 'Pro Business') : 'Registered Member'),
-      email: email || 'user@example.com',
-      userType: accountType,
-      role: accountType === 'business'
-        ? 'Verified Business Member (₹500/mo)'
-        : accountType === 'trade'
-        ? `${tradeCategory.toUpperCase()} PRO`
-        : 'General Seller (1 Item Max)',
-      businessName: accountType === 'business' ? (businessName || name) : null,
-      subscriptionExpiresAt: accountType === 'business' ? now + thirtyDays : null,
-      avatar: avatarUrl || DEFAULT_AVATAR_FALLBACK,
-      registeredDate: new Date().toISOString().split('T')[0]
-    };
+    if (isRegister && !name.trim() && accountType !== 'business') {
+      setErrorMsg('Please enter your full name.');
+      return;
+    }
 
-    onLogin(newUser);
-    onClose();
+    setLoading(true);
+
+    try {
+      const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+      const now = Date.now();
+
+      const payload = isRegister
+        ? {
+          action: 'registerUser',
+          name: name.trim() || (accountType === 'business' ? (businessName.trim() || 'Pro Business') : 'Member'),
+          email: email.trim().toLowerCase(),
+          password: password,
+          userType: accountType,
+          role: accountType === 'business'
+            ? 'Verified Business Member (₹500/mo)'
+            : accountType === 'trade'
+              ? `${tradeCategory.toUpperCase()} PRO`
+              : 'General Seller (1 Item Max)',
+          businessName: accountType === 'business' ? (businessName.trim() || name.trim()) : null,
+          subscriptionExpiresAt: accountType === 'business' ? now + thirtyDays : null,
+          avatar: avatarUrl || DEFAULT_AVATAR_FALLBACK,
+        }
+        : {
+          action: 'loginUser',
+          email: email.trim().toLowerCase(),
+          password: password,
+        };
+
+      const response = await fetch(WEBHOOK_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (result.success && result.user) {
+        onLogin(result.user);
+        setPassword('');
+        setErrorMsg('');
+        onClose();
+      } else {
+        setErrorMsg(result.error || 'Authentication failed. Please verify credentials.');
+      }
+    } catch (err) {
+      console.error('Auth error:', err);
+      setErrorMsg('Connection error. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
       <div className="glass-card w-full max-w-lg bg-slate-900 border border-white/15 rounded-3xl p-6 relative max-h-[92vh] overflow-y-auto">
-        
+
         {/* Close Button */}
         <button
           onClick={onClose}
+          disabled={loading}
           className="absolute top-5 right-5 p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
         >
           <X className="w-5 h-5" />
@@ -65,17 +112,16 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
           /* User Profile View */
           <div className="text-center py-4">
             <img
-              src={user.avatar}
+              src={user.avatar || DEFAULT_AVATAR_FALLBACK}
               alt={user.name}
               onError={(e) => handleImageError(e, DEFAULT_AVATAR_FALLBACK)}
               className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-indigo-400 mb-3 shadow-lg"
             />
             <h3 className="text-xl font-extrabold text-white">{user.name}</h3>
-            <span className={`inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2 ${
-              user.userType === 'business'
+            <span className={`inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2 ${user.userType === 'business'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                 : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-            }`}>
+              }`}>
               {user.role}
             </span>
             <p className="text-xs text-gray-400 mb-6">{user.email}</p>
@@ -109,30 +155,25 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
               <div className="space-y-2 mb-6">
                 <label className="label text-xs">Choose Account Tier:</label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  
-                  {/* General User */}
                   <button
                     type="button"
                     onClick={() => setAccountType('general')}
-                    className={`p-3 rounded-2xl border text-left transition-all ${
-                      accountType === 'general'
+                    className={`p-3 rounded-2xl border text-left transition-all ${accountType === 'general'
                         ? 'bg-indigo-600/30 border-indigo-400 text-white shadow-md'
                         : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
-                    }`}
+                      }`}
                   >
                     <span className="font-bold text-xs block text-white">General Seller</span>
                     <span className="text-[10px] text-gray-300 block">Free • 1 Item Max / 30 Days</span>
                   </button>
 
-                  {/* Business $500/mo */}
                   <button
                     type="button"
                     onClick={() => setAccountType('business')}
-                    className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden ${
-                      accountType === 'business'
+                    className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden ${accountType === 'business'
                         ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-md ring-1 ring-amber-400'
                         : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
-                    }`}
+                      }`}
                   >
                     <span className="font-bold text-xs block text-amber-300 flex items-center gap-1">
                       <Building2 className="w-3 h-3 text-amber-400" />
@@ -141,20 +182,17 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                     <span className="text-[10px] text-amber-200 font-extrabold block">₹500/mo • Unlimited Items</span>
                   </button>
 
-                  {/* Skilled Tradesman */}
                   <button
                     type="button"
                     onClick={() => setAccountType('trade')}
-                    className={`p-3 rounded-2xl border text-left transition-all ${
-                      accountType === 'trade'
+                    className={`p-3 rounded-2xl border text-left transition-all ${accountType === 'trade'
                         ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200 shadow-md'
                         : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
-                    }`}
+                      }`}
                   >
                     <span className="font-bold text-xs block text-white">Skilled Trade Pro</span>
                     <span className="text-[10px] text-gray-300 block">Offer Trade Services</span>
                   </button>
-
                 </div>
               </div>
             )}
@@ -170,6 +208,7 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="input-field"
+                    disabled={loading}
                   />
                 </div>
               )}
@@ -184,6 +223,7 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     className="input-field border-amber-500/40 text-amber-200"
+                    disabled={loading}
                   />
                 </div>
               )}
@@ -197,6 +237,7 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="input-field"
+                  disabled={loading}
                 />
               </div>
 
@@ -206,6 +247,7 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                   <select
                     value={tradeCategory}
                     onChange={(e) => setTradeCategory(e.target.value)}
+                    disabled={loading}
                     className="input-field bg-slate-900 text-white font-bold border border-white/20"
                   >
                     {categoriesList.filter(c => c.id !== 'all').map((cat) => (
@@ -228,26 +270,38 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
               )}
 
               <div>
-                <label className="label">Password</label>
+                <label className="label">Password *</label>
                 <input
                   type="password"
                   required
                   placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
                   className="input-field"
                 />
               </div>
 
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2 animate-fade-in">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
               <button
                 type="submit"
-                className={`btn w-full py-3 text-xs font-bold shadow-lg mt-2 ${
-                  isRegister && accountType === 'business'
+                disabled={loading}
+                className={`btn w-full py-3 text-xs font-bold shadow-lg mt-2 disabled:opacity-50 ${isRegister && accountType === 'business'
                     ? 'btn-warm shadow-rose-500/30'
                     : 'btn-primary'
-                }`}
+                  }`}
               >
-                {isRegister 
-                  ? (accountType === 'business' ? 'Subscribe & Register Business (₹500/mo)' : 'Create Account') 
-                  : 'Sign In Now'}
+                {loading
+                  ? 'Processing...'
+                  : isRegister
+                    ? (accountType === 'business' ? 'Subscribe & Register Business (₹500/mo)' : 'Create Account')
+                    : 'Sign In Now'}
               </button>
             </form>
 
@@ -255,7 +309,10 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
               <div>
                 <button
                   type="button"
-                  onClick={() => setIsRegister(!isRegister)}
+                  onClick={() => {
+                    setIsRegister(!isRegister);
+                    setErrorMsg('');
+                  }}
                   className="text-xs font-semibold text-cyan-400 hover:underline"
                 >
                   {isRegister ? 'Already have an account? Sign In' : 'New here? Choose Tier & Register'}
