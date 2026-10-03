@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Sparkles, AlertCircle, Building2, Clock, CheckCircle2 } from 'lucide-react';
 import ImageUploader from '../Common/ImageUploader';
+import { GOODS_CATEGORIES } from '../../data/initialData';
 
 export default function PostGoodsModal({
   isOpen,
@@ -153,13 +154,11 @@ export default function PostGoodsModal({
                   onChange={(e) => setCategory(e.target.value)}
                   className="input-field bg-slate-900 text-white font-bold border border-white/20"
                 >
-                  <option value="groceries" className="bg-slate-900 text-white py-1">Groceries &amp; Pantry</option>
-                  <option value="tools" className="bg-slate-900 text-white py-1">Power &amp; Hand Tools</option>
-                  <option value="electronics" className="bg-slate-900 text-white py-1">Electronics &amp; Tech</option>
-                  <option value="furniture" className="bg-slate-900 text-white py-1">Furniture &amp; Decor</option>
-                  <option value="vehicles" className="bg-slate-900 text-white py-1">Bikes &amp; Vehicles</option>
-                  <option value="collectibles" className="bg-slate-900 text-white py-1">Vintage &amp; Collectibles</option>
-                  <option value="garden" className="bg-slate-900 text-white py-1">Home &amp; Outdoor</option>
+                  {GOODS_CATEGORIES.filter(c => c.id !== 'all').map((cat) => (
+                    <option key={cat.id} value={cat.id} className="bg-slate-900 text-white py-1">
+                      {cat.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 

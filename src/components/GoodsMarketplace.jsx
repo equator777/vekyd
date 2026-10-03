@@ -53,8 +53,13 @@ export default function GoodsMarketplace({
       }
 
       // 2. Category match (only if selectedCategory is not 'all' AND user hasn't typed a search query)
-      if (selectedCategory !== 'all' && item.category !== selectedCategory) {
-        if (!searchQuery || searchQuery.trim() === '') return false;
+      if (selectedCategory !== 'all') {
+        const isCatMatch = item.category === selectedCategory ||
+          ((selectedCategory === 'groceries' || selectedCategory === 'food_groceries') &&
+           (item.category === 'groceries' || item.category === 'food_groceries' || item.category === 'Food&Groceries' || item.category === 'food-groceries'));
+        if (!isCatMatch) {
+          if (!searchQuery || searchQuery.trim() === '') return false;
+        }
       }
 
       // 3. Condition match
@@ -268,7 +273,9 @@ export default function GoodsMarketplace({
                     <div>
                       {/* Category & Location */}
                       <div className="flex items-center justify-between gap-2 text-[11px] text-gray-400 mb-2">
-                        <span className="uppercase font-bold tracking-wider text-indigo-400">{item.category}</span>
+                        <span className="uppercase font-bold tracking-wider text-indigo-400">
+                          {GOODS_CATEGORIES.find(c => c.id === item.category)?.name || item.category}
+                        </span>
                         <span className="flex items-center gap-1 min-w-0 truncate">
                           <MapPin className="w-3 h-3 text-rose-400" />
                           {item.location}

@@ -1,5 +1,47 @@
 {
   "updatedAt": "2026-10-01T13:29:37.124Z",
+  "GOODS_CATEGORIES": [
+    {
+      "id": "all",
+      "name": "All Products",
+      "icon": "Grid"
+    },
+    {
+      "id": "groceries",
+      "name": "Food & Groceries",
+      "icon": "Apple"
+    },
+    {
+      "id": "tools",
+      "name": "Power & Hand Tools",
+      "icon": "Wrench"
+    },
+    {
+      "id": "electronics",
+      "name": "Electronics & Tech",
+      "icon": "Laptop"
+    },
+    {
+      "id": "furniture",
+      "name": "Furniture & Decor",
+      "icon": "Armchair"
+    },
+    {
+      "id": "vehicles",
+      "name": "Bikes & Vehicles",
+      "icon": "Bike"
+    },
+    {
+      "id": "collectibles",
+      "name": "Vintage & Collectibles",
+      "icon": "Sparkles"
+    },
+    {
+      "id": "garden",
+      "name": "Home & Outdoor",
+      "icon": "Home"
+    }
+  ],
   "TRADE_CATEGORIES": [
     {
       "id": "all",

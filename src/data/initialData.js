@@ -15,7 +15,7 @@ export const TRADE_CATEGORIES = initialJsonData.TRADE_CATEGORIES || [
 
 export const GOODS_CATEGORIES = initialJsonData.GOODS_CATEGORIES || [
   { id: 'all', name: 'All Products', icon: 'Grid' },
-  { id: 'groceries', name: 'Groceries & Pantry', icon: 'Apple' },
+  { id: 'groceries', name: 'Food & Groceries', icon: 'Apple' },
   { id: 'tools', name: 'Power & Hand Tools', icon: 'Wrench' },
   { id: 'electronics', name: 'Electronics & Tech', icon: 'Laptop' },
   { id: 'furniture', name: 'Furniture & Decor', icon: 'Armchair' },
