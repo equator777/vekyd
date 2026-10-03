@@ -11,8 +11,8 @@ import {
   PlusCircle,
   Clock,
   Building2,
-  CheckCircle2,
-  AlertTriangle
+  Image as ImageIcon,
+  Video as VideoIcon
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
@@ -255,13 +255,31 @@ export default function GoodsMarketplace({
                       </div>
                     )}
 
+                    {/* Media Count Indicators */}
+                    {((item.images && item.images.length > 1) || item.video) && (
+                      <div className="absolute bottom-3 left-3 flex items-center gap-1.5 z-10 pointer-events-none">
+                        {item.images && item.images.length > 1 && (
+                          <span className="badge bg-black/80 backdrop-blur-sm text-cyan-300 border border-cyan-400/40 text-[10px] font-bold flex items-center gap-1 shadow-md">
+                            <ImageIcon className="w-3 h-3" />
+                            {item.images.length}
+                          </span>
+                        )}
+                        {item.video && (
+                          <span className="badge bg-purple-950/90 backdrop-blur-sm text-purple-200 border border-purple-400/40 text-[10px] font-bold flex items-center gap-1 shadow-md">
+                            <VideoIcon className="w-3 h-3 text-purple-300" />
+                            Video
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {/* Favorite Heart Button */}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleFavorite(item.id);
                       }}
-                      className="absolute bottom-3 right-3 p-2 rounded-full bg-slate-950/70 border border-white/20 text-white hover:bg-rose-500 transition-colors shadow-lg"
+                      className="absolute bottom-3 right-3 p-2 rounded-full bg-slate-950/70 border border-white/20 text-white hover:bg-rose-500 transition-colors shadow-lg z-10"
                       title={isFav ? 'Remove Favorite' : 'Save Favorite'}
                     >
                       <Heart className={`w-4 h-4 ${isFav ? 'text-rose-500 fill-rose-500' : 'text-white'}`} />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Plus, Sparkles, AlertCircle, Building2, Clock, CheckCircle2, UserCheck } from 'lucide-react';
-import ImageUploader from '../Common/ImageUploader';
+import ProductMediaUploader from '../Common/ProductMediaUploader';
 import { GOODS_CATEGORIES } from '../../data/initialData';
 import { DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
@@ -19,7 +19,9 @@ export default function PostGoodsModal({
   const [condition, setCondition] = useState('Like New');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [images, setImages] = useState([]);
+  const [video, setVideo] = useState('');
+  const [formError, setFormError] = useState('');
 
   if (!isOpen) return null;
 
@@ -28,12 +30,20 @@ export default function PostGoodsModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    setFormError('');
     if (!currentUser) {
       if (openAuthModal) openAuthModal();
       return;
     }
     if (isGeneralUserLimitReached) return;
-    if (!title || !price) return;
+    if (!title || !price) {
+      setFormError('Please fill in both the Product Title and Price.');
+      return;
+    }
+    if (images.length === 0) {
+      setFormError('Please add at least 1 photo for your product.');
+      return;
+    }
 
     const now = Date.now();
     const thirtyDays = 30 * 24 * 60 * 60 * 1000;
@@ -52,7 +62,9 @@ export default function PostGoodsModal({
       sellerRole: currentUser.role || (currentUser.userType === 'business' ? 'Verified Business' : 'General Seller'),
       sellerRating: 5.0,
       sellerAvatar: currentUser.avatar || DEFAULT_AVATAR_FALLBACK,
-      image: imageUrl || 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=800',
+      image: images[0] || 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=800',
+      images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=800'],
+      video: video || null,
       description: description || 'No detailed description provided.',
       postedDate: 'Just now',
       createdAt: now,
@@ -60,7 +72,8 @@ export default function PostGoodsModal({
       specifications: [
         '30-Day Listing Validity',
         `Condition: ${condition}`,
-        currentUser && currentUser.userType === 'business' ? 'Verified Business Listing' : 'Single Item Listing'
+        currentUser && currentUser.userType === 'business' ? 'Verified Business Listing' : 'Single Item Listing',
+        video ? 'Includes Product Video' : `${images.length} Photos Included`
       ],
       featured: false
     };
@@ -72,7 +85,9 @@ export default function PostGoodsModal({
     setPrice('');
     setOriginalPrice('');
     setDescription('');
-    setImageUrl('');
+    setImages([]);
+    setVideo('');
+    setFormError('');
   };
 
   const sampleImages = [
@@ -249,12 +264,24 @@ export default function PostGoodsModal({
               </div>
             </div>
 
-            {/* Product Image Uploader with Gallery/Camera support */}
-            <ImageUploader
-              value={imageUrl}
-              onChange={setImageUrl}
-              label="Product Photo *"
-              helpText="Upload photo from Phone/PC or paste web URL"
+            {/* Form Error Banner */}
+            {formError && (
+              <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2 animate-fade-in">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            {/* Product Media Uploader (Up to 3 Photos + 1 Video) */}
+            <ProductMediaUploader
+              images={images}
+              onImagesChange={(newImgs) => {
+                setImages(newImgs);
+                if (newImgs.length > 0) setFormError('');
+              }}
+              video={video}
+              onVideoChange={setVideo}
+              maxImages={3}
               presetImages={sampleImages}
             />
 

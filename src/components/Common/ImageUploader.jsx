@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Upload, Image as ImageIcon, Link as LinkIcon, X, Check, Loader2, Sparkles } from 'lucide-react';
+import { uploadToCloudinary } from '../../utils/cloudinary';
 import { processImageFile, handleImageError, DEFAULT_PRODUCT_FALLBACK } from '../../utils/imageUtils';
 
 export default function ImageUploader({
@@ -23,11 +24,18 @@ export default function ImageUploader({
     setUploadError(null);
 
     try {
-      const dataUrl = await processImageFile(file);
-      onChange(dataUrl);
-    } catch (err) {
-      console.error('File processing error:', err);
-      setUploadError('Failed to process photo. Please select a valid JPEG or PNG file.');
+      // First attempt direct Cloudinary cloud upload
+      const result = await uploadToCloudinary(file, null, 'image');
+      onChange(result.url);
+    } catch (cloudErr) {
+      console.warn('Cloudinary upload fallback to local canvas compression:', cloudErr);
+      try {
+        const dataUrl = await processImageFile(file);
+        onChange(dataUrl);
+      } catch (err) {
+        console.error('File processing error:', err);
+        setUploadError('Failed to process photo. Please select a valid JPEG or PNG file.');
+      }
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
@@ -47,10 +55,15 @@ export default function ImageUploader({
     setUploadError(null);
 
     try {
-      const dataUrl = await processImageFile(file);
-      onChange(dataUrl);
-    } catch (err) {
-      setUploadError('Could not process dropped image file.');
+      const result = await uploadToCloudinary(file, null, 'image');
+      onChange(result.url);
+    } catch (cloudErr) {
+      try {
+        const dataUrl = await processImageFile(file);
+        onChange(dataUrl);
+      } catch (err) {
+        setUploadError('Could not process dropped image file.');
+      }
     } finally {
       setIsUploading(false);
     }

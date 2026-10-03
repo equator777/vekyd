@@ -1,5 +1,17 @@
 import React, { useState } from 'react';
-import { X, ShoppingCart, Heart, MapPin, Star, ShieldCheck, Tag, CheckCircle2, MessageSquare, Send } from 'lucide-react';
+import { 
+  X, 
+  ShoppingCart, 
+  Heart, 
+  MapPin, 
+  Star, 
+  CheckCircle2, 
+  Send,
+  Play,
+  Image as ImageIcon,
+  Video as VideoIcon
+} from 'lucide-react';
+import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
 export default function ItemDetailModal({
   item,
@@ -10,8 +22,16 @@ export default function ItemDetailModal({
 }) {
   const [offerPrice, setOfferPrice] = useState('');
   const [messageSent, setMessageSent] = useState(false);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [showVideo, setShowVideo] = useState(false);
 
   if (!item) return null;
+
+  // Normalize images array
+  const photoList = item.images && item.images.length > 0 
+    ? item.images 
+    : (item.image ? [item.image] : [DEFAULT_PRODUCT_FALLBACK]);
+  const hasMultipleMedia = photoList.length > 1 || Boolean(item.video);
 
   const handleMakeOffer = (e) => {
     e.preventDefault();
@@ -37,27 +57,90 @@ export default function ItemDetailModal({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           
-          {/* Left Column: Image */}
+          {/* Left Column: Image Gallery & Video Player */}
           <div>
             <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-950 border border-white/10 mb-3">
-              <img 
-                src={item.image} 
-                alt={item.title} 
-                onError={(e) => handleImageError(e, DEFAULT_PRODUCT_FALLBACK)}
-                className="w-full h-full object-cover" 
-              />
+              {showVideo && item.video ? (
+                <div className="w-full h-full bg-black flex items-center justify-center">
+                  <video
+                    src={item.video}
+                    controls
+                    autoPlay
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              ) : (
+                <img 
+                  src={photoList[activePhotoIndex] || photoList[0]} 
+                  alt={item.title} 
+                  onError={(e) => handleImageError(e, DEFAULT_PRODUCT_FALLBACK)}
+                  className="w-full h-full object-cover transition-all duration-300" 
+                />
+              )}
               
-              <div className="absolute top-3 left-3">
+              <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
                 <span className="badge badge-rose text-xs shadow-lg">{item.condition}</span>
+                {item.video && !showVideo && (
+                  <span className="badge bg-purple-600/90 text-white text-[10px] font-bold shadow-lg flex items-center gap-1">
+                    <VideoIcon className="w-3 h-3" /> Video Available
+                  </span>
+                )}
               </div>
 
               <button
                 onClick={() => onToggleFavorite(item.id)}
-                className="absolute top-3 right-3 p-2.5 rounded-full bg-slate-950/70 border border-white/20 text-white hover:bg-rose-500 transition-colors shadow-lg"
+                className="absolute top-3 right-3 p-2.5 rounded-full bg-slate-950/70 border border-white/20 text-white hover:bg-rose-500 transition-colors shadow-lg z-10"
               >
                 <Heart className={`w-5 h-5 ${isFavorite ? 'text-rose-500 fill-rose-500' : 'text-white'}`} />
               </button>
             </div>
+
+            {/* Thumbnail Strip (Photos & Video) */}
+            {hasMultipleMedia && (
+              <div className="flex items-center gap-2 mb-3 overflow-x-auto pb-1 scrollbar-none">
+                {photoList.map((photoUrl, pIdx) => (
+                  <button
+                    key={pIdx}
+                    type="button"
+                    onClick={() => {
+                      setActivePhotoIndex(pIdx);
+                      setShowVideo(false);
+                    }}
+                    className={`relative w-16 h-14 rounded-xl overflow-hidden border-2 transition-all shrink-0 bg-slate-950 ${
+                      !showVideo && activePhotoIndex === pIdx
+                        ? 'border-cyan-400 ring-2 ring-cyan-400/40 scale-105'
+                        : 'border-white/20 opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={photoUrl}
+                      alt={`Thumbnail ${pIdx + 1}`}
+                      onError={(e) => handleImageError(e, DEFAULT_PRODUCT_FALLBACK)}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/70 text-[9px] text-white font-bold">
+                      {pIdx + 1}
+                    </span>
+                  </button>
+                ))}
+
+                {/* Video Thumbnail Button */}
+                {item.video && (
+                  <button
+                    type="button"
+                    onClick={() => setShowVideo(true)}
+                    className={`relative w-16 h-14 rounded-xl overflow-hidden border-2 transition-all shrink-0 bg-purple-950/80 flex flex-col items-center justify-center gap-0.5 ${
+                      showVideo
+                        ? 'border-purple-400 ring-2 ring-purple-400/40 scale-105'
+                        : 'border-purple-500/40 opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    <Play className="w-4 h-4 text-purple-300 fill-purple-300" />
+                    <span className="text-[9px] font-extrabold text-purple-200">Video</span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Specifications list */}
             {item.specifications && (
