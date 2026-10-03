@@ -35,9 +35,11 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
       const result = await response.json();
 
       if (result.success) {
+        const verifiedKey = password.trim();
+        sessionStorage.setItem('vekyd_admin_key', verifiedKey);
         setPassword('');
         setErrorMsg('');
-        onAdminSuccess();
+        onAdminSuccess(verifiedKey);
       } else {
         setErrorMsg('Incorrect Admin Password! Access denied.');
       }

@@ -1,3 +1,32 @@
+function doGet(e) {
+  try {
+    var action = (e && e.parameter && e.parameter.action) ? e.parameter.action.toString().trim().toLowerCase() : "";
+    
+    // -------------------------------------------------------------
+    // Branch: Get All Registered Users via GET (SECURED: Admin Only)
+    // -------------------------------------------------------------
+    if (action === "getusers") {
+      var scriptProperties = PropertiesService.getScriptProperties();
+      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
+      var reqSecret = String(e.parameter.adminSecret || e.parameter.password || e.parameter.token || "").trim();
+
+      if (!reqSecret || reqSecret !== realPassword) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "Unauthorized access: Valid Admin Master Key required."
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      return getUsersOutput();
+    }
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput("Vekyd API Gateway is active.");
+}
+
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -26,27 +55,33 @@ function doPost(e) {
       return txtHash;
     }
 
-    // Helper: Find or Create Users Sheet
-    function getUsersSheet() {
-      var sheets = ss.getSheets();
-      for (var i = 0; i < sheets.length; i++) {
-        if (sheets[i].getName().trim().toLowerCase() === "users") {
-          return sheets[i];
-        }
+    // -------------------------------------------------------------
+    // Branch 1: Get All Registered Users (SECURED: Admin Only)
+    // -------------------------------------------------------------
+    if (action === "getusers") {
+      var scriptProperties = PropertiesService.getScriptProperties();
+      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
+      var reqSecret = String(data.adminSecret || data.password || data.token || "").trim();
+
+      if (!reqSecret || reqSecret !== realPassword) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "Unauthorized access: Valid Admin Master Key required."
+        })).setMimeType(ContentService.MimeType.JSON);
       }
-      var newSheet = ss.insertSheet("Users");
-      newSheet.appendRow(["Timestamp", "User ID", "Name", "Email", "Mobile / WhatsApp", "Password Hash", "User Type", "Role", "Business Name", "Subscription Expiry", "Avatar URL"]);
-      return newSheet;
+
+      return getUsersOutput();
     }
 
     // -------------------------------------------------------------
-    // Branch 1: Site Owner / Admin Verification
+    // Branch 2: Site Owner / Admin Verification
     // -------------------------------------------------------------
     if (action === "verifyadmin") {
       var scriptProperties = PropertiesService.getScriptProperties();
-      var realPassword = scriptProperties.getProperty("ADMIN_PASSWORD");
+      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
+      var enteredPassword = String(data.password || "").trim();
 
-      if (data.password && String(data.password).trim() === realPassword) {
+      if (enteredPassword && enteredPassword === realPassword) {
         return ContentService.createTextOutput(JSON.stringify({ success: true }))
           .setMimeType(ContentService.MimeType.JSON);
       } else {
@@ -56,14 +91,14 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 2: User Registration (With Mobile & Duplicate Checks)
+    // Branch 3: User Registration (With Mobile & Duplicate Checks)
     // -------------------------------------------------------------
     if (action === "registeruser") {
       var usersSheet = getUsersSheet();
       var emailToRegister = String(data.email || "").toLowerCase().trim();
       var cleanPhone = String(data.phone || "").replace(/\D/g, ""); // Strip non-numeric chars
 
-      // Normalize Indian 10-digit format (e.g. drop leading 91 or 0 if 12/11 digits)
+      // Normalize Indian 10-digit format (drop leading 91 or 0)
       if (cleanPhone.length === 12 && cleanPhone.startsWith("91")) {
         cleanPhone = cleanPhone.slice(2);
       } else if (cleanPhone.length === 11 && cleanPhone.startsWith("0")) {
@@ -83,7 +118,7 @@ function doPost(e) {
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
-      // Check duplicates across Email (Col D / index 3) and Phone (Col E / index 4)
+      // Check duplicates across Email (Col D) and Phone (Col E)
       var lastRow = usersSheet.getLastRow();
       if (lastRow > 1) {
         var existingUsers = usersSheet.getRange(2, 4, lastRow - 1, 2).getValues();
@@ -145,7 +180,7 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 3: User Login (Supports either Email or Phone login)
+    // Branch 4: User Login (Supports either Email or Phone login)
     // -------------------------------------------------------------
     if (action === "loginuser") {
       var usersSheet = getUsersSheet();
@@ -167,7 +202,6 @@ function doPost(e) {
         var rowPhone = String(rows[j][4] || "").replace(/\D/g, "");
         var rowHash = String(rows[j][5] || "").trim();
 
-        // Match either email or phone with the password hash
         var isEmailMatch = (rowEmail && rowEmail === identifier);
         var isPhoneMatch = (cleanIdentifierPhone.length === 10 && rowPhone === cleanIdentifierPhone);
 
@@ -202,14 +236,24 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 4: Delete User From Google Sheet
+    // Branch 5: Delete User From Google Sheet (SECURED: Admin Only)
     // -------------------------------------------------------------
     if (action === "deleteuser") {
+      var scriptProperties = PropertiesService.getScriptProperties();
+      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
+      var reqSecret = String(data.adminSecret || data.password || data.token || "").trim();
+
+      if (!reqSecret || reqSecret !== realPassword) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "Unauthorized access: Valid Admin Master Key required."
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
       var emailToDelete = (data.email || "").toString().trim().toLowerCase();
       var phoneToDelete = (data.phone || "").toString().trim().replace(/[^0-9]/g, "");
       var idToDelete = (data.userId || data.id || "").toString().trim();
 
-      // Normalize phone if provided
       if (phoneToDelete.length === 12 && phoneToDelete.startsWith("91")) {
         phoneToDelete = phoneToDelete.slice(2);
       } else if (phoneToDelete.length === 11 && phoneToDelete.startsWith("0")) {
@@ -218,16 +262,16 @@ function doPost(e) {
 
       var sheet = getUsersSheet();
       var lastRow = sheet.getLastRow();
+      var deleted = false;
       var deletedCount = 0;
 
       if (lastRow > 1) {
         var dataRange = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
 
-        // Loop backwards so row deletions don't distort indices
         for (var i = dataRange.length - 1; i >= 0; i--) {
-          var rowUserId = String(dataRange[i][1] || "").trim(); // Col B (User ID)
-          var rowEmail = String(dataRange[i][3] || "").trim().toLowerCase(); // Col D (Email)
-          var rowPhone = String(dataRange[i][4] || "").replace(/[^0-9]/g, ""); // Col E (Phone)
+          var rowUserId = String(dataRange[i][1] || "").trim();
+          var rowEmail = String(dataRange[i][3] || "").trim().toLowerCase();
+          var rowPhone = String(dataRange[i][4] || "").replace(/[^0-9]/g, "");
 
           if (rowPhone.length === 12 && rowPhone.startsWith("91")) {
             rowPhone = rowPhone.slice(2);
@@ -240,7 +284,8 @@ function doPost(e) {
           var matchesPhone = phoneToDelete && rowPhone === phoneToDelete;
 
           if (matchesId || matchesEmail || matchesPhone) {
-            sheet.deleteRow(i + 2); // +2 for 1-based index and header row
+            sheet.deleteRow(i + 2);
+            deleted = true;
             deletedCount++;
           }
         }
@@ -248,13 +293,14 @@ function doPost(e) {
 
       return ContentService.createTextOutput(JSON.stringify({
         success: true,
+        deleted: deleted,
         deletedCount: deletedCount,
-        message: deletedCount > 0 ? "User removed from Google Sheet" : "User not found"
+        message: deleted ? "User removed from Google Sheet" : "User not found"
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
     // -------------------------------------------------------------
-    // Branch 5: Public Property Lead Submission
+    // Branch 6: Public Property Lead Submission
     // -------------------------------------------------------------
     var leadsSheet = ss.getSheetByName("Leads") || ss.getSheets()[0];
     leadsSheet.appendRow([
@@ -287,6 +333,75 @@ function doPost(e) {
   }
 }
 
-function doGet(e) {
-  return ContentService.createTextOutput("Vekyd API Gateway is active.");
+// -------------------------------------------------------------
+// Helper: Find or Create "Users" Tab
+// -------------------------------------------------------------
+function getUsersSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].getName().trim().toLowerCase() === "users") {
+      return sheets[i];
+    }
+  }
+  var newSheet = ss.insertSheet("Users");
+  newSheet.appendRow(["Timestamp", "User ID", "Name", "Email", "Mobile / WhatsApp", "Password Hash", "User Type", "Role", "Business Name", "Subscription Expiry", "Avatar URL"]);
+  return newSheet;
+}
+
+// -------------------------------------------------------------
+// Helper: Output all registered users cleanly
+// SECURED: Password Hash is deliberately never included.
+// -------------------------------------------------------------
+function getUsersOutput() {
+  var sheet = getUsersSheet();
+  var lastRow = sheet.getLastRow();
+  var usersList = [];
+
+  if (lastRow > 1) {
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+
+    for (var i = 0; i < data.length; i++) {
+      var row = data[i];
+      var u = {
+        id: row[1] ? String(row[1]).trim() : "u-gs-" + (i + 1),
+        name: "User",
+        email: "",
+        phone: "",
+        userType: "general",
+        role: "General Seller (1 Item Max)",
+        businessName: null,
+        subscriptionExpiresAt: null,
+        avatar: "",
+        registeredDate: row[0] || ""
+      };
+
+      for (var j = 0; j < headers.length; j++) {
+        var col = headers[j].toString().toLowerCase().trim();
+        var val = row[j];
+
+        // Never export password column
+        if (col.indexOf("password") > -1 || col.indexOf("hash") > -1) {
+          continue;
+        }
+
+        if (col.indexOf("name") > -1 && col.indexOf("business") === -1) u.name = val;
+        else if (col.indexOf("email") > -1) u.email = String(val || "").trim().toLowerCase();
+        else if (col.indexOf("mobile") > -1 || col.indexOf("phone") > -1 || col.indexOf("whatsapp") > -1) u.phone = String(val || "").replace(/\D/g, "");
+        else if (col.indexOf("type") > -1 || col.indexOf("tier") > -1) u.userType = val;
+        else if (col.indexOf("role") > -1) u.role = val;
+        else if (col.indexOf("business") > -1) u.businessName = val;
+        else if (col.indexOf("expiry") > -1 || col.indexOf("expires") > -1) u.subscriptionExpiresAt = val;
+        else if (col.indexOf("avatar") > -1) u.avatar = val;
+      }
+
+      if (u.email || u.phone) {
+        usersList.push(u);
+      }
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ success: true, users: usersList }))
+    .setMimeType(ContentService.MimeType.JSON);
 }

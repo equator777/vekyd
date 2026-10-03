@@ -90,8 +90,10 @@ export default function App() {
     return saved ? JSON.parse(saved) : TRADE_CATEGORIES;
   });
 
-  // Core Data Persistence with v3 keys
+  // Core Data Persistence with v3 keys (SECURE: User database only loaded when Admin is authenticated)
   const [users, setUsers] = useState(() => {
+    const isAdmin = sessionStorage.getItem('vekyd_admin_key');
+    if (!isAdmin) return [];
     if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_USERS);
     const saved = localStorage.getItem('tc_users_v3');
     return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_USERS);
@@ -171,7 +173,14 @@ export default function App() {
 
   // Sync LocalStorage with v3 keys
   useEffect(() => { localStorage.setItem('tc_trade_categories_v2', JSON.stringify(tradeCategories)); }, [tradeCategories]);
-  useEffect(() => { localStorage.setItem('tc_users_v3', JSON.stringify(users)); }, [users]);
+  // SECURE: Only keep user database in localStorage for authenticated Admin session; remove for visitors
+  useEffect(() => {
+    if (sessionStorage.getItem('vekyd_admin_key')) {
+      localStorage.setItem('tc_users_v3', JSON.stringify(users));
+    } else {
+      localStorage.removeItem('tc_users_v3');
+    }
+  }, [users]);
   useEffect(() => { localStorage.setItem('tc_goods_v3', JSON.stringify(goods)); }, [goods]);
   useEffect(() => { localStorage.setItem('tc_tradesmen_v3', JSON.stringify(tradesmen)); }, [tradesmen]);
   useEffect(() => { localStorage.setItem('tc_ads_v3', JSON.stringify(ads)); }, [ads]);
@@ -265,23 +274,29 @@ export default function App() {
     });
   };
 
-  // Live synchronization with Google Sheets User Database
-  const handleSyncUsersFromGoogleSheets = async (silent = false) => {
+  // Live synchronization with Google Sheets User Database (SECURE: Admin Only)
+  const handleSyncUsersFromGoogleSheets = async (silent = false, adminKey = '') => {
+    const key = adminKey || sessionStorage.getItem('vekyd_admin_key');
+    if (!key) {
+      if (!silent) showToast('Admin authentication required.');
+      return;
+    }
+
     try {
-      const liveUsers = await fetchUsersFromGoogleSheets();
+      const liveUsers = await fetchUsersFromGoogleSheets(key);
       if (liveUsers && liveUsers.length > 0) {
         setUsers(prev => {
           const map = new Map();
           // Seed with current users
           prev.forEach(u => {
-            const key = (u.email || u.id || '').toLowerCase();
-            if (key) map.set(key, u);
+            const k = (u.email || u.id || '').toLowerCase();
+            if (k) map.set(k, u);
           });
           // Merge live users from Google Sheets
           liveUsers.forEach(u => {
-            const key = (u.email || u.id || '').toLowerCase();
-            if (key) {
-              map.set(key, { ...map.get(key), ...u });
+            const k = (u.email || u.id || '').toLowerCase();
+            if (k) {
+              map.set(k, { ...map.get(k), ...u });
             }
           });
           const merged = Array.from(map.values());
@@ -300,14 +315,9 @@ export default function App() {
     }
   };
 
-  // Auto-sync users on initial startup
+  // SECURE: Auto-sync users ONLY when Admin Panel is authenticated and open
   useEffect(() => {
-    handleSyncUsersFromGoogleSheets(true);
-  }, []);
-
-  // Auto-sync users whenever Admin Panel is opened
-  useEffect(() => {
-    if (isAdminModalOpen) {
+    if (isAdminModalOpen && sessionStorage.getItem('vekyd_admin_key')) {
       handleSyncUsersFromGoogleSheets(true);
     }
   }, [isAdminModalOpen]);
@@ -688,11 +698,19 @@ export default function App() {
       <AdminPasswordModal
         isOpen={isAdminPasswordOpen}
         onClose={() => setIsAdminPasswordOpen(false)}
-        onAdminSuccess={() => {
+        onAdminSuccess={(verifiedKey) => {
           setIsAdminPasswordOpen(false);
-          setUser(INITIAL_USERS[0]);
+          const adminProfile = INITIAL_USERS[0] || {
+            id: 'admin-master',
+            name: 'Site Administrator',
+            email: 'admin@vekyd.com',
+            role: 'Administrator (Owner)',
+            userType: 'admin'
+          };
+          setUser(adminProfile);
           setIsAdminModalOpen(true);
           showToast('✓ Site Owner Admin Authenticated Successfully!');
+          handleSyncUsersFromGoogleSheets(true, verifiedKey);
         }}
       />
 

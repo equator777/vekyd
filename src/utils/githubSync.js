@@ -110,7 +110,8 @@ export async function triggerAutoGitHubSync({
         const fullSiteData = {
           updatedAt: new Date().toISOString(),
           ...(tradeCategories ? { TRADE_CATEGORIES: tradeCategories } : {}),
-          users: users || [],
+          // SECURE: Never commit registered users or personal data to public GitHub/client bundle
+          users: [],
           goods: goods || [],
           tradesmen: tradesmen || [],
           ads: ads || []
