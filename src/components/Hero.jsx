@@ -22,8 +22,7 @@ export default function Hero({
   activeTab,
   setActiveTab,
   openPostGoodsModal,
-  openRegisterTradeModal,
-  openQuickUploadModal
+  openRegisterTradeModal
 }) {
   return (
     <div className="relative overflow-hidden pt-6 sm:pt-8 pb-8 sm:pb-12 bg-gradient-to-b from-slate-950 via-slate-900 to-transparent border-b border-white/5">

@@ -13,10 +13,7 @@ export default function MobileBottomNav({
   cartCount,
   setIsCartOpen,
   openPostGoodsModal,
-  openRegisterTradeModal,
-  openQuickUploadModal,
-  openAuthModal,
-  user
+  openRegisterTradeModal
 }) {
   return (
     <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-1.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-slate-950/95 backdrop-blur-xl border-t border-white/10 shadow-2xl">

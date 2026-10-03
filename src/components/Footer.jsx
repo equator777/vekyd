@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Hammer, Wrench, ShieldCheck, Heart, Share2, Globe, Sparkles, Mail, Send, User, Phone, MessageSquare } from 'lucide-react';
 import { TRADE_CATEGORIES } from '../data/initialData';
 
-export default function Footer({ setSelectedTrade, setActiveTab, openContactModal }) {
+export default function Footer({ setSelectedTrade, setActiveTab }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');

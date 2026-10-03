@@ -281,20 +281,28 @@ export default function App() {
 
   const handleToggleBusinessTier = (userId) => {
     let targetUserName = '';
+    let updatedActiveUser = null;
     const updatedUsers = users.map(u => {
       if (u.id === userId) {
         targetUserName = u.name;
         const isNowBusiness = u.userType !== 'business';
-        return {
+        const modified = {
           ...u,
           userType: isNowBusiness ? 'business' : 'general',
           role: isNowBusiness ? 'Verified Business Member (₹500/mo)' : 'General Seller (1 Item Max)',
           subscriptionExpiresAt: isNowBusiness ? Date.now() + 30 * 24 * 60 * 60 * 1000 : null
         };
+        if (user && user.id === userId) {
+          updatedActiveUser = modified;
+        }
+        return modified;
       }
       return u;
     });
     setUsers(updatedUsers);
+    if (updatedActiveUser) {
+      setUser(updatedActiveUser);
+    }
     showToast('✓ Updated user membership tier!');
     syncLiveToGitHub(updatedUsers, goods, tradesmen, ads, tradeCategories, `membership: toggle business tier for ${targetUserName}`);
   };
@@ -427,12 +435,11 @@ export default function App() {
     const catName = newPro.tradeCategory;
     const catId = catName.toLowerCase().replace(/\s+/g, '-');
 
-    let updatedCategories = tradeCategories;
-    setTradeCategories(prev => {
-      const exists = prev.some(c => c.id === catId || c.name.toLowerCase() === catName.toLowerCase());
-      if (exists) return prev;
-      updatedCategories = [
-        ...prev,
+    const catExists = tradeCategories.some(c => c.id === catId || c.name.toLowerCase() === catName.toLowerCase());
+    const updatedCategories = catExists
+      ? tradeCategories
+      : [
+        ...tradeCategories,
         {
           id: catId,
           name: catName,
@@ -442,8 +449,10 @@ export default function App() {
           description: `Specialized ${catName} contracting services`
         }
       ];
-      return updatedCategories;
-    });
+
+    if (!catExists) {
+      setTradeCategories(updatedCategories);
+    }
 
     setActiveTab('trades');
     setSelectedTrade(catId);
@@ -508,7 +517,6 @@ export default function App() {
             setActiveTab={setActiveTab}
             openPostGoodsModal={handleOpenSellModal}
             openRegisterTradeModal={handleOpenOfferModal}
-            openQuickUploadModal={() => setIsQuickUploadOpen(true)}
           />
 
           {/* Monetized Sponsored Business Ad Banner */}
@@ -562,7 +570,6 @@ export default function App() {
       <Footer
         setSelectedTrade={setSelectedTrade}
         setActiveTab={setActiveTab}
-        openContactModal={() => setIsContactModalOpen(true)}
       />
 
       {/* Modals & Drawers */}
@@ -580,6 +587,8 @@ export default function App() {
         onClose={() => setIsRegisterTradeOpen(false)}
         onRegisterTrade={handleRegisterTrade}
         tradeCategories={tradeCategories}
+        currentUser={user}
+        openAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       <ItemDetailModal
@@ -609,6 +618,15 @@ export default function App() {
         tradeCategories={tradeCategories}
         onLogin={(u) => {
           setUser(u);
+          setUsers(prev => {
+            const exists = prev.some(existing => existing.id === u.id);
+            if (!exists) {
+              const updatedUsers = [u, ...prev];
+              syncLiveToGitHub(updatedUsers, goods, tradesmen, ads, tradeCategories, `auth: register new user "${u.name}" (${u.userType})`);
+              return updatedUsers;
+            }
+            return prev;
+          });
           showToast(`Logged in as ${u.name}`);
         }}
         onLogout={() => {
@@ -691,9 +709,6 @@ export default function App() {
         setIsCartOpen={setIsCartOpen}
         openPostGoodsModal={handleOpenSellModal}
         openRegisterTradeModal={handleOpenOfferModal}
-        openQuickUploadModal={() => setIsQuickUploadOpen(true)}
-        openAuthModal={() => setIsAuthModalOpen(true)}
-        user={user}
       />
 
     </div>
