@@ -28,6 +28,7 @@ import { trackVisitor } from './utils/visitorTracker';
 import { INITIAL_GOODS, INITIAL_TRADESMEN, INITIAL_USERS, INITIAL_ADS, TRADE_CATEGORIES } from './data/initialData';
 import initialJsonData from './data/initialData.json';
 import { triggerAutoGitHubSync } from './utils/githubSync';
+import { deleteUserFromGoogleSheets } from './utils/googleSheetSync';
 import { Sparkles } from 'lucide-react';
 
 const sanitizeCurrency = (data) => {
@@ -273,10 +274,15 @@ export default function App() {
   };
 
   const handleDeleteUser = (userId) => {
+    const userToDelete = users.find(u => u.id === userId);
     const updatedUsers = users.filter(u => u.id !== userId);
     setUsers(updatedUsers);
-    showToast('User account deleted');
+    showToast(`✓ Removed ${userToDelete?.name || 'User'} from site & syncing Google Sheet...`);
     syncLiveToGitHub(updatedUsers, goods, tradesmen, ads, tradeCategories, `admin: delete user ${userId}`);
+
+    if (userToDelete) {
+      deleteUserFromGoogleSheets(userToDelete);
+    }
   };
 
   const handleToggleBusinessTier = (userId) => {

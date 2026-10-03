@@ -1,0 +1,240 @@
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: "Empty request payload" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var data = JSON.parse(e.postData.contents);
+    var action = (data.action || "").toString().trim().toLowerCase();
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // -------------------------------------------------------------
+    // Helper: SHA-256 Hash
+    // -------------------------------------------------------------
+    function hashPassword(str) {
+      if (!str) return "";
+      var rawHash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(str), Utilities.Charset.UTF_8);
+      var txtHash = "";
+      for (var i = 0; i < rawHash.length; i++) {
+        var hashVal = rawHash[i];
+        if (hashVal < 0) hashVal += 256;
+        var byteHex = hashVal.toString(16);
+        if (byteHex.length === 1) byteHex = "0" + byteHex;
+        txtHash += byteHex;
+      }
+      return txtHash;
+    }
+
+    // Helper: Find or Create Users Sheet
+    function getUsersSheet() {
+      var sheets = ss.getSheets();
+      for (var i = 0; i < sheets.length; i++) {
+        if (sheets[i].getName().trim().toLowerCase() === "users") {
+          return sheets[i];
+        }
+      }
+      var newSheet = ss.insertSheet("Users");
+      newSheet.appendRow(["Timestamp", "User ID", "Name", "Email", "Mobile / WhatsApp", "Password Hash", "User Type", "Role", "Business Name", "Subscription Expiry", "Avatar URL"]);
+      return newSheet;
+    }
+
+    // -------------------------------------------------------------
+    // Branch 1: Site Owner / Admin Verification
+    // -------------------------------------------------------------
+    if (action === "verifyadmin") {
+      var scriptProperties = PropertiesService.getScriptProperties();
+      var realPassword = scriptProperties.getProperty("ADMIN_PASSWORD");
+
+      if (data.password && String(data.password).trim() === realPassword) {
+        return ContentService.createTextOutput(JSON.stringify({ success: true }))
+          .setMimeType(ContentService.MimeType.JSON);
+      } else {
+        return ContentService.createTextOutput(JSON.stringify({ success: false, error: "Invalid admin password" }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Branch 2: User Registration (With Mobile & Duplicate Checks)
+    // -------------------------------------------------------------
+    if (action === "registeruser") {
+      var usersSheet = getUsersSheet();
+      var emailToRegister = String(data.email || "").toLowerCase().trim();
+      var cleanPhone = String(data.phone || "").replace(/\D/g, ""); // Strip non-numeric chars
+
+      // Normalize Indian 10-digit format (e.g. drop leading 91 or 0 if 12/11 digits)
+      if (cleanPhone.length === 12 && cleanPhone.startsWith("91")) {
+        cleanPhone = cleanPhone.slice(2);
+      } else if (cleanPhone.length === 11 && cleanPhone.startsWith("0")) {
+        cleanPhone = cleanPhone.slice(1);
+      }
+
+      if (!emailToRegister) {
+        return ContentService.createTextOutput(JSON.stringify({ success: false, error: "Email is required." }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      // Validate 10-digit Indian Mobile format (starts with 6-9)
+      if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "Please enter a valid 10-digit Indian mobile number."
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      // Check duplicates across Email (Col D / index 3) and Phone (Col E / index 4)
+      var lastRow = usersSheet.getLastRow();
+      if (lastRow > 1) {
+        var existingUsers = usersSheet.getRange(2, 4, lastRow - 1, 2).getValues();
+        for (var k = 0; k < existingUsers.length; k++) {
+          var existingEmail = String(existingUsers[k][0] || "").toLowerCase().trim();
+          var existingPhone = String(existingUsers[k][1] || "").replace(/\D/g, "");
+
+          if (existingEmail === emailToRegister) {
+            return ContentService.createTextOutput(JSON.stringify({
+              success: false,
+              error: "An account with this email address already exists."
+            })).setMimeType(ContentService.MimeType.JSON);
+          }
+
+          if (existingPhone === cleanPhone) {
+            return ContentService.createTextOutput(JSON.stringify({
+              success: false,
+              error: "This mobile number is already registered to another account."
+            })).setMimeType(ContentService.MimeType.JSON);
+          }
+        }
+      }
+
+      var now = Date.now();
+      var userId = "u-" + now;
+      var hashedPassword = hashPassword(data.password || "");
+
+      usersSheet.appendRow([
+        new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        userId,
+        data.name || "",
+        emailToRegister,
+        cleanPhone,
+        hashedPassword,
+        data.userType || "general",
+        data.role || "General Seller (1 Item Max)",
+        data.businessName || "",
+        data.subscriptionExpiresAt || "",
+        data.avatar || ""
+      ]);
+
+      var safeUser = {
+        id: userId,
+        name: data.name,
+        email: emailToRegister,
+        phone: cleanPhone,
+        userType: data.userType,
+        role: data.role,
+        businessName: data.businessName,
+        subscriptionExpiresAt: data.subscriptionExpiresAt,
+        avatar: data.avatar,
+        registeredDate: new Date().toISOString().split("T")[0]
+      };
+
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        user: safeUser
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // -------------------------------------------------------------
+    // Branch 3: User Login (Supports either Email or Phone login)
+    // -------------------------------------------------------------
+    if (action === "loginuser") {
+      var usersSheet = getUsersSheet();
+      if (!usersSheet || usersSheet.getLastRow() <= 1) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "No registered users found. Please create an account."
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      var identifier = String(data.email || "").toLowerCase().trim();
+      var cleanIdentifierPhone = identifier.replace(/\D/g, "");
+      var hashedInputPassword = hashPassword(data.password || "");
+      var rows = usersSheet.getDataRange().getValues();
+      var matchedUser = null;
+
+      for (var j = 1; j < rows.length; j++) {
+        var rowEmail = String(rows[j][3] || "").toLowerCase().trim();
+        var rowPhone = String(rows[j][4] || "").replace(/\D/g, "");
+        var rowHash = String(rows[j][5] || "").trim();
+
+        // Match either email or phone with the password hash
+        var isEmailMatch = (rowEmail && rowEmail === identifier);
+        var isPhoneMatch = (cleanIdentifierPhone.length === 10 && rowPhone === cleanIdentifierPhone);
+
+        if ((isEmailMatch || isPhoneMatch) && rowHash === hashedInputPassword) {
+          matchedUser = {
+            id: rows[j][1],
+            name: rows[j][2],
+            email: rows[j][3],
+            phone: rows[j][4] || "",
+            userType: rows[j][6],
+            role: rows[j][7],
+            businessName: rows[j][8] || null,
+            subscriptionExpiresAt: rows[j][9] || null,
+            avatar: rows[j][10] || "",
+            registeredDate: rows[j][0]
+          };
+          break;
+        }
+      }
+
+      if (matchedUser) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: true,
+          user: matchedUser
+        })).setMimeType(ContentService.MimeType.JSON);
+      } else {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "Invalid email/phone or password."
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Branch 4: Public Property Lead Submission
+    // -------------------------------------------------------------
+    var leadsSheet = ss.getSheetByName("Leads") || ss.getSheets()[0];
+    leadsSheet.appendRow([
+      new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+      data.fullName || "",
+      data.whatsapp || "",
+      data.email || "",
+      data.propertyType || "",
+      data.locality || "",
+      data.budget || ""
+    ]);
+
+    var recipient = "vekyd.one@gmail.com";
+    var subject = "New Property Lead: " + (data.fullName || "Website Visitor") + " (" + (data.locality || "Nashik") + ")";
+    var body =
+      "New inquiry received from vekyd.netlify.app:\n\n" +
+      "• Full Name: " + data.fullName + "\n" +
+      "• WhatsApp: " + data.whatsapp + "\n" +
+      "• Email: " + data.email + "\n" +
+      "• Locality: " + data.locality;
+
+    MailApp.sendEmail(recipient, subject, body);
+
+    return ContentService.createTextOutput(JSON.stringify({ success: true, status: "success" }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: error.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  return ContentService.createTextOutput("Vekyd API Gateway is active.");
+}
