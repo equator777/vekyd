@@ -1,31 +1,68 @@
 import React, { useState } from 'react';
-import { X, Lock, ShieldCheck, AlertCircle, Sparkles } from 'lucide-react';
+import { X, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
+
+const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
 
 export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Admin Master Password: D#l@2012%10
-    if (password === 'D#l@2012%10') {
-      setErrorMsg('');
-      setPassword('');
-      onAdminSuccess();
-    } else {
-      setErrorMsg('Incorrect Admin Password! Access denied.');
+    if (!password.trim()) {
+      setErrorMsg('Please enter the admin password.');
+      return;
     }
+
+    setLoading(true);
+    setErrorMsg('');
+
+    try {
+      const response = await fetch(WEBHOOK_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+        body: JSON.stringify({
+          action: 'verifyAdmin',
+          password: password.trim(),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setPassword('');
+        setErrorMsg('');
+        onAdminSuccess();
+      } else {
+        setErrorMsg('Incorrect Admin Password! Access denied.');
+      }
+    } catch (err) {
+      console.error('Verification error:', err);
+      setErrorMsg('Verification failed. Please check network connection.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setPassword('');
+    setErrorMsg('');
+    onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
       <div className="glass-card w-full max-w-sm bg-slate-900 border border-amber-500/40 rounded-3xl p-6 relative shadow-2xl">
-        
+
         {/* Close Button */}
         <button
-          onClick={onClose}
+          onClick={handleClose}
+          disabled={loading}
           className="absolute top-4 right-4 p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
         >
           <X className="w-5 h-5" />
@@ -42,7 +79,6 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          
           <div>
             <label className="label text-xs">Admin Master Password</label>
             <input
@@ -55,6 +91,7 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
                 setPassword(e.target.value);
                 setErrorMsg('');
               }}
+              disabled={loading}
               className="input-field border-amber-500/40 text-amber-200"
             />
           </div>
@@ -67,15 +104,23 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
           )}
 
           <div className="pt-2 flex items-center justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secondary text-xs">
+            <button
+              type="button"
+              onClick={handleClose}
+              disabled={loading}
+              className="btn btn-secondary text-xs"
+            >
               Cancel
             </button>
-            <button type="submit" className="btn btn-warm text-xs px-5 font-bold shadow-lg shadow-rose-500/30">
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn btn-warm text-xs px-5 font-bold shadow-lg shadow-rose-500/30 disabled:opacity-50"
+            >
               <ShieldCheck className="w-4 h-4" />
-              <span>Authenticate Admin</span>
+              <span>{loading ? 'Verifying...' : 'Authenticate Admin'}</span>
             </button>
           </div>
-
         </form>
 
       </div>
