@@ -36,20 +36,11 @@ const sanitizeCurrency = (data) => {
   return JSON.parse(jsonStr);
 };
 
-/**
- * Data Freshness Gate:
- * Compares the `updatedAt` timestamp baked into the deployed initialData.json
- * against the last-synced timestamp stored in localStorage.
- * If the deployed data is newer (i.e. a GitHub sync + Netlify redeploy happened),
- * we purge ALL stale localStorage caches so the app loads fresh data.
- * This ensures mobile browsers (which aggressively cache) always pick up new data.
- */
 const BUNDLED_UPDATED_AT = initialJsonData.updatedAt || '';
 
 function checkAndPurgeStaleCacheOnDeploy() {
   const lastSyncedAt = localStorage.getItem('vekyd_data_synced_at') || '';
 
-  // If the bundled data has a newer timestamp than what we last synced, purge caches
   if (BUNDLED_UPDATED_AT && BUNDLED_UPDATED_AT !== lastSyncedAt) {
     const keysToRemove = [
       'tc_users', 'tc_goods', 'tc_tradesmen', 'tc_ads',
@@ -151,32 +142,6 @@ export default function App() {
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isQuickUploadOpen, setIsQuickUploadOpen] = useState(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState(true);
-  const [pendingAction, setPendingAction] = useState(null);
-
-  const handleOpenPostGoodsModal = () => {
-    if (!user) {
-      showToast('⚠️ Please register or log in to list products for sale');
-      setPendingAction('postGoods');
-      setIsAuthModalOpen(true);
-      return;
-    }
-    if (user.userType === 'general' && currentUserActiveGoodsCount >= 1) {
-      showToast('⚠️ General Tier Limit Reached (1 Item Max). Upgrade to Business!');
-      setIsAuthModalOpen(true);
-      return;
-    }
-    setIsPostGoodsOpen(true);
-  };
-
-  const handleOpenRegisterTradeModal = () => {
-    if (!user) {
-      showToast('⚠️ Please register or log in to offer services or register your trade');
-      setPendingAction('registerTrade');
-      setIsAuthModalOpen(true);
-      return;
-    }
-    setIsRegisterTradeOpen(true);
-  };
 
   // Global window handler for Admin Prompt
   useEffect(() => {
@@ -191,6 +156,11 @@ export default function App() {
 
   // Toast Notification State
   const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
 
   // Sync theme attribute
   useEffect(() => {
@@ -211,6 +181,35 @@ export default function App() {
     else localStorage.removeItem('tc_user_v3');
   }, [user]);
 
+  // Count active goods posted by current user for 1-item limit check
+  const currentUserActiveGoodsCount = user ? goods.filter(g => g.sellerId === user.id).length : 0;
+
+  // -------------------------------------------------------------
+  // SECURE AUTH GUARDS FOR POSTING & OFFERING SERVICES
+  // -------------------------------------------------------------
+  const handleOpenSellModal = () => {
+    if (!user) {
+      showToast('🔒 Please sign in or register to sell products on Vekyd.');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    if (user.userType === 'general' && currentUserActiveGoodsCount >= 1) {
+      showToast('⚠️ General Tier Limit Reached (1 Item Max). Upgrade to Business!');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsPostGoodsOpen(true);
+  };
+
+  const handleOpenOfferModal = () => {
+    if (!user) {
+      showToast('🔒 Please sign in or register to offer services on Vekyd.');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsRegisterTradeOpen(true);
+  };
+
   // Deep-link & browser navigation sync for Sponsor Page
   useEffect(() => {
     const handleUrlRouting = () => {
@@ -228,7 +227,6 @@ export default function App() {
             if (matched) setSelectedSponsor(matched);
           }
         } else if (!tabParam) {
-          // Defaults cleanly back to goods if no tab param is found on back navigation
           setActiveTab(prev => prev === 'sponsor' ? 'goods' : prev);
         }
       } catch (err) {
@@ -243,11 +241,6 @@ export default function App() {
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-  };
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
   };
 
   // Helper for Instant Live GitHub Sync & Netlify Deployment
@@ -295,7 +288,7 @@ export default function App() {
         return {
           ...u,
           userType: isNowBusiness ? 'business' : 'general',
-          role: isNowBusiness ? 'Verified Business Member ($500/mo)' : 'General Seller (1 Item Max)',
+          role: isNowBusiness ? 'Verified Business Member (₹500/mo)' : 'General Seller (1 Item Max)',
           subscriptionExpiresAt: isNowBusiness ? Date.now() + 30 * 24 * 60 * 60 * 1000 : null
         };
       }
@@ -386,7 +379,6 @@ export default function App() {
     setActiveTab('goods');
     setSelectedSponsor(null);
 
-    // Clean up sponsor query params from URL
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('tab');
@@ -473,9 +465,6 @@ export default function App() {
     syncLiveToGitHub(users, goods, tradesmen, updatedAds, tradeCategories, `ads: delete banner ${adId}`);
   };
 
-  // Count active goods posted by current user for 1-item limit check
-  const currentUserActiveGoodsCount = user ? goods.filter(g => g.sellerId === user.id).length : 0;
-
   return (
     <div className="min-h-screen flex flex-col relative bg-slate-950 text-white selection:bg-indigo-500 selection:text-white pb-24 md:pb-0">
 
@@ -494,8 +483,8 @@ export default function App() {
         cartCount={cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}
         setIsCartOpen={setIsCartOpen}
         favoritesCount={favorites.length}
-        openPostGoodsModal={handleOpenPostGoodsModal}
-        openRegisterTradeModal={handleOpenRegisterTradeModal}
+        openPostGoodsModal={handleOpenSellModal}
+        openRegisterTradeModal={handleOpenOfferModal}
         openAuthModal={() => setIsAuthModalOpen(true)}
         openAdminModal={() => setIsAdminModalOpen(true)}
         openQuickUploadModal={() => setIsQuickUploadOpen(true)}
@@ -517,8 +506,8 @@ export default function App() {
           <Hero
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            openPostGoodsModal={handleOpenPostGoodsModal}
-            openRegisterTradeModal={handleOpenRegisterTradeModal}
+            openPostGoodsModal={handleOpenSellModal}
+            openRegisterTradeModal={handleOpenOfferModal}
             openQuickUploadModal={() => setIsQuickUploadOpen(true)}
           />
 
@@ -551,7 +540,7 @@ export default function App() {
                 favorites={favorites}
                 onToggleFavorite={handleToggleFavorite}
                 searchQuery={searchQuery}
-                openPostGoodsModal={handleOpenPostGoodsModal}
+                openPostGoodsModal={handleOpenSellModal}
                 openQuickUploadModal={() => setIsQuickUploadOpen(true)}
               />
             ) : (
@@ -561,7 +550,7 @@ export default function App() {
                 setSelectedTrade={setSelectedTrade}
                 onSelectTradesman={(pro) => setSelectedTradesmanForDetail(pro)}
                 onRequestQuote={(pro) => setTradesmanForQuote(pro)}
-                openRegisterTradeModal={handleOpenRegisterTradeModal}
+                openRegisterTradeModal={handleOpenOfferModal}
                 searchQuery={searchQuery}
               />
             )}
@@ -591,8 +580,6 @@ export default function App() {
         onClose={() => setIsRegisterTradeOpen(false)}
         onRegisterTrade={handleRegisterTrade}
         tradeCategories={tradeCategories}
-        currentUser={user}
-        openAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       <ItemDetailModal
@@ -617,31 +604,12 @@ export default function App() {
 
       <AuthModal
         isOpen={isAuthModalOpen}
-        onClose={() => {
-          setIsAuthModalOpen(false);
-          setPendingAction(null);
-        }}
+        onClose={() => setIsAuthModalOpen(false)}
         user={user}
         tradeCategories={tradeCategories}
         onLogin={(u) => {
           setUser(u);
-          setUsers(prev => {
-            const exists = prev.some(existing => existing.id === u.id);
-            if (!exists) {
-              const updatedUsers = [u, ...prev];
-              syncLiveToGitHub(updatedUsers, goods, tradesmen, ads, tradeCategories, `auth: register new user "${u.name}" (${u.userType})`);
-              return updatedUsers;
-            }
-            return prev;
-          });
           showToast(`Logged in as ${u.name}`);
-          if (pendingAction === 'postGoods') {
-            setPendingAction(null);
-            setIsPostGoodsOpen(true);
-          } else if (pendingAction === 'registerTrade') {
-            setPendingAction(null);
-            setIsRegisterTradeOpen(true);
-          }
         }}
         onLogout={() => {
           setUser(null);
@@ -706,8 +674,8 @@ export default function App() {
       <QuickUploadModal
         isOpen={isQuickUploadOpen}
         onClose={() => setIsQuickUploadOpen(false)}
-        openPostGoodsModal={handleOpenPostGoodsModal}
-        openRegisterTradeModal={handleOpenRegisterTradeModal}
+        openPostGoodsModal={handleOpenSellModal}
+        openRegisterTradeModal={handleOpenOfferModal}
       />
 
       <SafetyWarningModal
@@ -721,8 +689,8 @@ export default function App() {
         setActiveTab={setActiveTab}
         cartCount={cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}
         setIsCartOpen={setIsCartOpen}
-        openPostGoodsModal={handleOpenPostGoodsModal}
-        openRegisterTradeModal={handleOpenRegisterTradeModal}
+        openPostGoodsModal={handleOpenSellModal}
+        openRegisterTradeModal={handleOpenOfferModal}
         openQuickUploadModal={() => setIsQuickUploadOpen(true)}
         openAuthModal={() => setIsAuthModalOpen(true)}
         user={user}

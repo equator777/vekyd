@@ -1,12 +1,10 @@
 import React from 'react';
-import { 
-  ShoppingBag, 
-  Wrench, 
-  PlusCircle, 
-  UserCheck, 
-  ShoppingCart,
-  User,
-  Upload
+import {
+  ShoppingBag,
+  Wrench,
+  PlusCircle,
+  UserCheck,
+  ShoppingCart
 } from 'lucide-react';
 
 export default function MobileBottomNav({
@@ -23,15 +21,14 @@ export default function MobileBottomNav({
   return (
     <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-1.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-slate-950/95 backdrop-blur-xl border-t border-white/10 shadow-2xl">
       <div className="flex items-center justify-around gap-0.5">
-        
+
         {/* Marketplace Tab */}
         <button
           onClick={() => setActiveTab('goods')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl transition-all ${
-            activeTab === 'goods'
+          className={`flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl transition-all ${activeTab === 'goods'
               ? 'text-indigo-400 bg-indigo-500/15 border border-indigo-500/30 font-bold'
               : 'text-gray-400 hover:text-white'
-          }`}
+            }`}
         >
           <ShoppingBag className="w-5 h-5" />
           <span className="text-[10px]">Market</span>
@@ -40,17 +37,16 @@ export default function MobileBottomNav({
         {/* Tradesmen Tab */}
         <button
           onClick={() => setActiveTab('trades')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl transition-all ${
-            activeTab === 'trades'
+          className={`flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl transition-all ${activeTab === 'trades'
               ? 'text-cyan-400 bg-cyan-500/15 border border-cyan-500/30 font-bold'
               : 'text-gray-400 hover:text-white'
-          }`}
+            }`}
         >
           <Wrench className="w-5 h-5" />
           <span className="text-[10px]">Trades</span>
         </button>
 
-        {/* Post Product CTA */}
+        {/* Post Product CTA (Guarded) */}
         <button
           onClick={openPostGoodsModal}
           className="flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl text-rose-300 bg-rose-500/15 border border-rose-500/30 font-bold hover:bg-rose-500/25 transition-all"
@@ -59,8 +55,7 @@ export default function MobileBottomNav({
           <span className="text-[10px]">Sell</span>
         </button>
 
-
-        {/* Register Pro CTA */}
+        {/* Register Pro CTA (Guarded) */}
         <button
           onClick={openRegisterTradeModal}
           className="flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 font-bold hover:bg-emerald-500/25 transition-all"
