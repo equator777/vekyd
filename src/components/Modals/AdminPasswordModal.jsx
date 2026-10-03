@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
 
-const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
+const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
 
 export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) {
   const [password, setPassword] = useState('');

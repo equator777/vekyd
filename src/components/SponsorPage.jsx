@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
    CONFIGURATION
    ------------------------------------------------------------- */
 const WEBHOOK_ENDPOINT =
-  "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
+  "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
 
 // REPLACE THIS with your WhatsApp number (Include 91, no '+' or '-' or spaces)
 const VEKYD_WHATSAPP_NUMBER = "918485883994";

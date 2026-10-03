@@ -4,7 +4,7 @@ import { TRADE_CATEGORIES } from '../../data/initialData';
 import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
 
-const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbyLY5czJx_cnk2O44uhxRxtK9XTDECCuU1-WjNDdEoyKjAGHJb4PKt_IAAZF_hPwWs1/exec";
+const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
 
 export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tradeCategories }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -119,8 +119,8 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
             />
             <h3 className="text-xl font-extrabold text-white">{user.name}</h3>
             <span className={`inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2 ${user.userType === 'business'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+              : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
               }`}>
               {user.role}
             </span>
@@ -159,8 +159,8 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                     type="button"
                     onClick={() => setAccountType('general')}
                     className={`p-3 rounded-2xl border text-left transition-all ${accountType === 'general'
-                        ? 'bg-indigo-600/30 border-indigo-400 text-white shadow-md'
-                        : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                      ? 'bg-indigo-600/30 border-indigo-400 text-white shadow-md'
+                      : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
                       }`}
                   >
                     <span className="font-bold text-xs block text-white">General Seller</span>
@@ -171,8 +171,8 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                     type="button"
                     onClick={() => setAccountType('business')}
                     className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden ${accountType === 'business'
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-md ring-1 ring-amber-400'
-                        : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-md ring-1 ring-amber-400'
+                      : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
                       }`}
                   >
                     <span className="font-bold text-xs block text-amber-300 flex items-center gap-1">
@@ -186,8 +186,8 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                     type="button"
                     onClick={() => setAccountType('trade')}
                     className={`p-3 rounded-2xl border text-left transition-all ${accountType === 'trade'
-                        ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200 shadow-md'
-                        : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                      ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200 shadow-md'
+                      : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
                       }`}
                   >
                     <span className="font-bold text-xs block text-white">Skilled Trade Pro</span>
@@ -293,8 +293,8 @@ export default function AuthModal({ isOpen, onClose, user, onLogin, onLogout, tr
                 type="submit"
                 disabled={loading}
                 className={`btn w-full py-3 text-xs font-bold shadow-lg mt-2 disabled:opacity-50 ${isRegister && accountType === 'business'
-                    ? 'btn-warm shadow-rose-500/30'
-                    : 'btn-primary'
+                  ? 'btn-warm shadow-rose-500/30'
+                  : 'btn-primary'
                   }`}
               >
                 {loading
