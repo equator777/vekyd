@@ -168,6 +168,7 @@ export default function AdminPanel({
     try {
       const fullSiteData = {
         updatedAt: new Date().toISOString(),
+        GOODS_CATEGORIES,
         users,
         goods,
         ads
@@ -200,6 +201,7 @@ export default function AdminPanel({
   const handleDownloadJSON = () => {
     const fullSiteData = {
       updatedAt: new Date().toISOString(),
+      GOODS_CATEGORIES,
       users,
       goods,
       ads

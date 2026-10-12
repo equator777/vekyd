@@ -25,7 +25,8 @@ import {
   Package,
   Layers,
   SlidersHorizontal,
-  ChevronRight
+  ChevronRight,
+  Shirt
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
@@ -36,6 +37,8 @@ function CategoryIcon({ iconName, className = "w-4 h-4" }) {
   switch (iconName) {
     case 'Apple':
       return <Apple className={className} />;
+    case 'Shirt':
+      return <Shirt className={className} />;
     case 'Wrench':
       return <Wrench className={className} />;
     case 'Laptop':
@@ -460,6 +463,8 @@ export default function CategoryProductsPage({
                         <p className="text-xs text-gray-400">
                           {catGroup.id === 'groceries'
                             ? 'Fresh produce, spices, packaged staples and local pantry'
+                            : catGroup.id === 'fashion'
+                            ? 'Clothing, footwear, beauty, cosmetics, jewelry & accessories'
                             : `All verified listings in ${catGroup.name}`}
                         </p>
                       </div>

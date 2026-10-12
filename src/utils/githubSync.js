@@ -4,6 +4,8 @@
  * GitHub Pages / Netlify / Vercel will automatically rebuild and host the updated site for all visitors worldwide.
  */
 
+import { GOODS_CATEGORIES } from '../data/initialData';
+
 export async function commitDataToGitHub({
   owner,
   repo,
@@ -109,6 +111,7 @@ export async function triggerAutoGitHubSync({
 
         const fullSiteData = {
           updatedAt: new Date().toISOString(),
+          GOODS_CATEGORIES: GOODS_CATEGORIES,
           ...(tradeCategories ? { TRADE_CATEGORIES: tradeCategories } : {}),
           // SECURE: Never commit registered users or personal data to public GitHub/client bundle
           users: [],

@@ -12,6 +12,11 @@
       "icon": "Apple"
     },
     {
+      "id": "fashion",
+      "name": "Fashion & Beauty",
+      "icon": "Shirt"
+    },
+    {
       "id": "tools",
       "name": "Power & Hand Tools",
       "icon": "Wrench"
