@@ -4,6 +4,7 @@ import {
   ShoppingCart, 
   Heart, 
   MapPin, 
+  Star,
   CheckCircle2, 
   Send,
   Clock
@@ -25,9 +26,14 @@ export default function ItemDetailModal({
   if (!item) return null;
 
   // Normalize images array (up to 3 photos)
-  const photoList = item.images && item.images.length > 0 
-    ? item.images 
-    : (item.image ? [item.image] : [DEFAULT_PRODUCT_FALLBACK]);
+  const rawPhotos = [];
+  if (Array.isArray(item.images) && item.images.length > 0) {
+    rawPhotos.push(...item.images.filter(Boolean));
+  }
+  if (item.image && !rawPhotos.includes(item.image)) {
+    rawPhotos.unshift(item.image);
+  }
+  const photoList = rawPhotos.length > 0 ? rawPhotos : [DEFAULT_PRODUCT_FALLBACK];
   const hasMultiplePhotos = photoList.length > 1;
 
   const handleMakeOffer = (e) => {
@@ -157,20 +163,20 @@ export default function ItemDetailModal({
               <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-3">
                   <img
-                    src={item.sellerAvatar}
-                    alt={item.sellerName}
+                    src={item.sellerAvatar || DEFAULT_AVATAR_FALLBACK}
+                    alt={item.sellerName || 'Verified Seller'}
                     onError={(e) => handleImageError(e, DEFAULT_AVATAR_FALLBACK)}
                     className="w-10 h-10 rounded-full object-cover border border-white/10"
                   />
                   <div>
-                    <span className="text-xs font-bold text-white block">{item.sellerName}</span>
-                    <span className="text-[11px] text-cyan-400 font-semibold">{item.sellerRole}</span>
+                    <span className="text-xs font-bold text-white block">{item.sellerName || 'Verified Local Seller'}</span>
+                    <span className="text-[11px] text-cyan-400 font-semibold">{item.sellerRole || (item.sellerType === 'business' ? 'Pro Business Seller' : 'General Seller')}</span>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="flex items-center text-xs font-bold text-amber-400">
                     <Star className="w-3.5 h-3.5 fill-amber-400 mr-1" />
-                    {item.sellerRating}
+                    {item.sellerRating || '4.9'}
                   </div>
                   <span className="text-[10px] text-emerald-400 font-medium">Verified Seller</span>
                 </div>
