@@ -12,6 +12,7 @@ import {
   ArrowRight,
   ShieldCheck
 } from 'lucide-react';
+import { isProductExpired } from '../../utils/productUtils';
 
 export default function SearchResultsModal({
   isOpen,
@@ -26,8 +27,10 @@ export default function SearchResultsModal({
 
   const query = searchQuery.trim().toLowerCase();
 
-  // Filter Goods
+  // Filter Goods (exclude expired listings > 30 days)
   const matchingGoods = goods.filter((item) => {
+    if (isProductExpired(item)) return false;
+
     const title = item.title ? item.title.toLowerCase() : '';
     const desc = item.description ? item.description.toLowerCase() : '';
     const seller = item.sellerName ? item.sellerName.toLowerCase() : '';

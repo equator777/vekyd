@@ -27,12 +27,15 @@ import {
   AlertCircle,
   TrendingUp,
   Tag,
-  Key
+  Key,
+  HardDrive
 } from 'lucide-react';
 import { commitDataToGitHub } from '../../utils/githubSync';
 import { GOODS_CATEGORIES } from '../../data/initialData';
 import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AD_FALLBACK } from '../../utils/imageUtils';
+import { isProductExpired, getProductDaysLeft } from '../../utils/productUtils';
+import { getStoredCloudinaryCredentials, saveStoredCloudinaryCredentials } from '../../utils/cloudinary';
 
 export default function AdminPanel({
   isOpen,
@@ -47,6 +50,7 @@ export default function AdminPanel({
   onUpdateGoods,
   onDeleteGoods,
   onRenewGoodsExpiry,
+  onPurgeExpiredGoods,
   ads,
   onAddAd,
   onDeleteAd,
@@ -105,6 +109,45 @@ export default function AdminPanel({
   const [adSponsorName, setAdSponsorName] = useState('');
   const [adImage, setAdImage] = useState('');
   const [adDiscountCode, setAdDiscountCode] = useState('');
+
+  // Cloudinary Storage Settings & Purge State
+  const [cldApiKey, setCldApiKey] = useState(() => getStoredCloudinaryCredentials().apiKey);
+  const [cldApiSecret, setCldApiSecret] = useState(() => getStoredCloudinaryCredentials().apiSecret);
+  const [cldSavedNotice, setCldSavedNotice] = useState(false);
+  const [isPurgingExpired, setIsPurgingExpired] = useState(false);
+  const [purgeNotice, setPurgeNotice] = useState(null);
+  const [showCloudinarySettings, setShowCloudinarySettings] = useState(false);
+
+  const expiredGoodsCount = goods.filter(isProductExpired).length;
+
+  const handleSaveCldCredentials = (e) => {
+    e.preventDefault();
+    saveStoredCloudinaryCredentials(cldApiKey, cldApiSecret);
+    setCldSavedNotice(true);
+    setTimeout(() => setCldSavedNotice(false), 3000);
+  };
+
+  const handlePurgeClick = async () => {
+    if (!onPurgeExpiredGoods) return;
+    if (expiredGoodsCount === 0) {
+      setPurgeNotice('✓ All listings are currently active within their 30-day window!');
+      setTimeout(() => setPurgeNotice(null), 3500);
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to purge ${expiredGoodsCount} expired product(s)? This will remove them and delete their hosted images from Cloudinary to free space.`)) {
+      return;
+    }
+    setIsPurgingExpired(true);
+    try {
+      const purged = await onPurgeExpiredGoods();
+      setPurgeNotice(`✓ Successfully purged ${purged} expired product(s) and freed Cloudinary storage!`);
+    } catch (err) {
+      setPurgeNotice(`Purge finished: ${err?.message || 'Done'}`);
+    } finally {
+      setIsPurgingExpired(false);
+      setTimeout(() => setPurgeNotice(null), 5000);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -692,16 +735,109 @@ export default function AdminPanel({
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
               <div>
                 <h4 className="text-sm font-bold text-white uppercase tracking-wider">Product Listings &amp; 30-Day Timers</h4>
-                <p className="text-xs text-gray-400">Add real products or delete initial demo products directly</p>
+                <p className="text-xs text-gray-400">Products are kept max 30 days. Auto-purged on expiry or on demand.</p>
               </div>
-              <button
-                onClick={() => setIsAddProductOpen(!isAddProductOpen)}
-                className="btn btn-primary text-xs py-2 px-4 font-bold shrink-0 flex items-center gap-1.5"
-              >
-                <PlusCircle className="w-4 h-4" />
-                <span>+ Add Real Product</span>
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCloudinarySettings(!showCloudinarySettings)}
+                  className="btn btn-secondary text-xs py-2 px-3 font-bold shrink-0 flex items-center gap-1.5"
+                  title="Configure Cloudinary API Keys for Cloud Storage Deletion"
+                >
+                  <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Cloudinary Storage</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePurgeClick}
+                  disabled={isPurgingExpired}
+                  className={`btn text-xs py-2 px-3 font-bold shrink-0 flex items-center gap-1.5 transition-all ${
+                    expiredGoodsCount > 0
+                      ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-500/25'
+                      : 'bg-white/10 hover:bg-white/15 text-gray-300'
+                  }`}
+                  title="Remove all products older than 30 days and clean up Cloudinary assets"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-300" />
+                  <span>{isPurgingExpired ? 'Purging...' : 'Purge Expired (>30d)'}</span>
+                  {expiredGoodsCount > 0 && (
+                    <span className="ml-1 px-1.5 py-0.2 rounded-full bg-black/40 text-rose-200 text-[10px]">
+                      {expiredGoodsCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => setIsAddProductOpen(!isAddProductOpen)}
+                  className="btn btn-primary text-xs py-2 px-4 font-bold shrink-0 flex items-center gap-1.5"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>+ Add Real Product</span>
+                </button>
+              </div>
             </div>
+
+            {/* Purge Notification Banner */}
+            {purgeNotice && (
+              <div className="p-3 mb-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2 animate-fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{purgeNotice}</span>
+              </div>
+            )}
+
+            {/* Cloudinary Storage Settings Form */}
+            {showCloudinarySettings && (
+              <div className="p-4 mb-4 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-3 animate-fade-in">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <HardDrive className="w-4 h-4 text-cyan-400" />
+                    <h5 className="text-xs font-bold text-white uppercase tracking-wider">Cloudinary Cloud Storage &amp; Space Reclaim</h5>
+                  </div>
+                  <span className="badge badge-cyan text-[10px]">Auto-Purge Active</span>
+                </div>
+                <p className="text-[11px] text-gray-400 leading-relaxed">
+                  When products expire (&gt;30 days) or are deleted, their hosted images are permanently purged from Cloudinary to free up your storage account quota.
+                  Unsigned uploads automatically delete via saved upload tokens (<code className="text-cyan-300 font-mono">delete_token</code>).
+                  Optionally configure your Cloudinary API credentials below to enable signed API image destruction.
+                </p>
+
+                <form onSubmit={handleSaveCldCredentials} className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <label className="label text-[11px]">Cloudinary API Key (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g., 123456789012345"
+                      value={cldApiKey}
+                      onChange={(e) => setCldApiKey(e.target.value)}
+                      className="input-field text-xs bg-slate-900 border-white/10"
+                    />
+                  </div>
+                  <div>
+                    <label className="label text-[11px]">Cloudinary API Secret (Optional)</label>
+                    <input
+                      type="password"
+                      placeholder="e.g., aBcDeFgHiJkLmNoPqRsTuVwXyZ"
+                      value={cldApiSecret}
+                      onChange={(e) => setCldApiSecret(e.target.value)}
+                      className="input-field text-xs bg-slate-900 border-white/10"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center justify-between pt-1">
+                    {cldSavedNotice ? (
+                      <span className="text-xs text-emerald-400 font-bold flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Credentials saved locally!
+                      </span>
+                    ) : <span />}
+                    <button type="submit" className="btn btn-secondary text-xs py-1.5 px-3 font-bold">
+                      Save Cloudinary Credentials
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
 
             {/* Form for adding a new product */}
             {isAddProductOpen && (
@@ -819,10 +955,8 @@ export default function AdminPanel({
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {goods.map((item) => {
-                    const daysLeft = item.expiresAt 
-                      ? Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
-                      : 30;
-                    const isExpired = daysLeft <= 0;
+                    const daysLeft = getProductDaysLeft(item);
+                    const isExpired = isProductExpired(item);
 
                     return (
                       <React.Fragment key={item.id}>

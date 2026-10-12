@@ -4,11 +4,12 @@ import {
   ShoppingCart, 
   Heart, 
   MapPin, 
-  Star, 
   CheckCircle2, 
-  Send
+  Send,
+  Clock
 } from 'lucide-react';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../../utils/imageUtils';
+import { getProductDaysLeft } from '../../utils/productUtils';
 
 export default function ItemDetailModal({
   item,
@@ -65,6 +66,10 @@ export default function ItemDetailModal({
               
               <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
                 <span className="badge badge-rose text-xs shadow-lg">{item.condition}</span>
+                <span className="badge bg-slate-950/80 text-cyan-300 border border-cyan-400/40 text-[10px] lowercase tracking-normal">
+                  <Clock className="w-3 h-3 text-cyan-400" />
+                  {getProductDaysLeft(item) > 0 ? `${getProductDaysLeft(item)}d validity` : 'expired'}
+                </span>
               </div>
 
               <button

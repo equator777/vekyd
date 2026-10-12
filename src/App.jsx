@@ -30,6 +30,8 @@ import { INITIAL_GOODS, INITIAL_TRADESMEN, INITIAL_USERS, INITIAL_ADS, TRADE_CAT
 import initialJsonData from './data/initialData.json';
 import { triggerAutoGitHubSync } from './utils/githubSync';
 import { deleteUserFromGoogleSheets, fetchUsersFromGoogleSheets } from './utils/googleSheetSync';
+import { isProductExpired, filterActiveGoods } from './utils/productUtils';
+import { deleteProductCloudinaryImages } from './utils/cloudinary';
 import { Sparkles } from 'lucide-react';
 
 const sanitizeCurrency = (data) => {
@@ -102,9 +104,18 @@ export default function App() {
   });
 
   const [goods, setGoods] = useState(() => {
-    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_GOODS);
-    const saved = localStorage.getItem('tc_goods_v3');
-    return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_GOODS);
+    let rawGoods = INITIAL_GOODS;
+    if (!CACHES_WERE_PURGED) {
+      const saved = localStorage.getItem('tc_goods_v3');
+      if (saved) {
+        try {
+          rawGoods = JSON.parse(saved);
+        } catch (_) {
+          rawGoods = INITIAL_GOODS;
+        }
+      }
+    }
+    return sanitizeCurrency(filterActiveGoods(rawGoods));
   });
 
   const [tradesmen, setTradesmen] = useState(() => {
@@ -376,6 +387,39 @@ export default function App() {
     syncLiveToGitHub(updatedUsers, goods, tradesmen, ads, tradeCategories, `membership: toggle business tier for ${targetUserName}`);
   };
 
+  // Automatically purge any product listing older than 30 days on load across all storage & Cloudinary
+  useEffect(() => {
+    const checkAndPurgeExpired = async () => {
+      let rawGoods = [];
+      const saved = localStorage.getItem('tc_goods_v3');
+      if (saved) {
+        try { rawGoods = JSON.parse(saved); } catch (_) {}
+      }
+      if (!rawGoods.length) rawGoods = goods;
+
+      const expired = rawGoods.filter(isProductExpired);
+      if (expired.length > 0) {
+        const activeOnly = rawGoods.filter(g => !isProductExpired(g));
+        const expiredIds = new Set(expired.map(i => i.id));
+
+        console.log(`[Vekyd] Automatically purging ${expired.length} expired product(s) (>30 days old).`);
+        setGoods(activeOnly);
+        setFavorites(prev => prev.filter(id => !expiredIds.has(id)));
+        setCartItems(prev => prev.filter(item => !expiredIds.has(item.id)));
+        localStorage.setItem('tc_goods_v3', JSON.stringify(activeOnly));
+
+        // Purge Cloudinary images for expired products to free up storage
+        for (const item of expired) {
+          await deleteProductCloudinaryImages(item);
+        }
+
+        syncLiveToGitHub(users, activeOnly, tradesmen, ads, tradeCategories, `marketplace: auto-purged ${expired.length} expired listing(s) (>30 days) and freed Cloudinary space`);
+      }
+    };
+
+    checkAndPurgeExpired();
+  }, []);
+
   // Goods Handlers
   const handleAddGoods = (newItem) => {
     const updatedGoods = [newItem, ...goods];
@@ -384,11 +428,45 @@ export default function App() {
     syncLiveToGitHub(users, updatedGoods, tradesmen, ads, tradeCategories, `marketplace: new product listing "${newItem.title}"`);
   };
 
-  const handleDeleteGoods = (goodsId) => {
+  const handleDeleteGoods = async (goodsId) => {
+    const targetItem = goods.find(g => g.id === goodsId);
     const updatedGoods = goods.filter(g => g.id !== goodsId);
     setGoods(updatedGoods);
-    showToast('Product listing removed');
+    setFavorites(prev => prev.filter(id => !goodsId || id !== goodsId));
+    setCartItems(prev => prev.filter(item => !goodsId || item.id !== goodsId));
+    showToast('Product listing removed and cloud storage freed');
+
+    if (targetItem) {
+      await deleteProductCloudinaryImages(targetItem);
+    }
+
     syncLiveToGitHub(users, updatedGoods, tradesmen, ads, tradeCategories, `marketplace: delete item ${goodsId}`);
+  };
+
+  const handlePurgeExpiredGoods = async () => {
+    const expired = goods.filter(isProductExpired);
+    if (expired.length === 0) {
+      showToast('✓ All current listings are active and within their 30-day window!');
+      return 0;
+    }
+
+    const activeOnly = goods.filter(g => !isProductExpired(g));
+    const expiredIds = new Set(expired.map(i => i.id));
+
+    setGoods(activeOnly);
+    setFavorites(prev => prev.filter(id => !expiredIds.has(id)));
+    setCartItems(prev => prev.filter(item => !expiredIds.has(item.id)));
+    localStorage.setItem('tc_goods_v3', JSON.stringify(activeOnly));
+
+    let imagesPurged = 0;
+    for (const item of expired) {
+      const count = await deleteProductCloudinaryImages(item);
+      imagesPurged += count;
+    }
+
+    showToast(`✓ Removed ${expired.length} expired product(s) and purged Cloudinary assets!`);
+    syncLiveToGitHub(users, activeOnly, tradesmen, ads, tradeCategories, `marketplace: purged ${expired.length} expired product(s) (>30 days) and freed Cloudinary space`);
+    return expired.length;
   };
 
   const handleUpdateGoods = (updatedItem) => {
@@ -782,6 +860,7 @@ export default function App() {
         onUpdateGoods={handleUpdateGoods}
         onDeleteGoods={handleDeleteGoods}
         onRenewGoodsExpiry={handleRenewGoodsExpiry}
+        onPurgeExpiredGoods={handlePurgeExpiredGoods}
         ads={ads}
         onAddAd={handleAddAd}
         onDeleteAd={handleDeleteAd}

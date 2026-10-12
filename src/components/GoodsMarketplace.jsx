@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
+import { isProductExpired, getProductDaysLeft } from '../utils/productUtils';
 
 export default function GoodsMarketplace({
   goods,
@@ -35,9 +36,14 @@ export default function GoodsMarketplace({
   const [sortBy, setSortBy] = useState('newest');
   const [showFilters, setShowFilters] = useState(false);
 
-  // Multi-filter matching logic
+  // Multi-filter matching logic (excludes listings older than 30 days)
   const filteredGoods = useMemo(() => {
     return goods.filter((item) => {
+      // 0. Strict 30-Day Expiration Filter
+      if (isProductExpired(item)) {
+        return false;
+      }
+
       // 1. Search Query Matching with comprehensive safe null checks
       if (searchQuery && searchQuery.trim() !== '') {
         const query = searchQuery.trim().toLowerCase();
@@ -259,9 +265,7 @@ export default function GoodsMarketplace({
                   ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
                   : 0;
 
-                const daysLeft = item.expiresAt
-                  ? Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
-                  : 30;
+                const daysLeft = getProductDaysLeft(item);
 
                 return (
                   <div

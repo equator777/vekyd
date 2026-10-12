@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
+import { isProductExpired, getProductDaysLeft } from '../utils/productUtils';
 
 // Helper to render category icon
 function CategoryIcon({ iconName, className = "w-4 h-4" }) {
@@ -78,10 +79,15 @@ export default function CategoryProductsPage({
     }
   }, [initialCategory]);
 
-  // Compute category item counts based on all available goods
+  // Compute active goods (within 30 days)
+  const activeGoods = useMemo(() => {
+    return goods.filter((item) => !isProductExpired(item));
+  }, [goods]);
+
+  // Compute category item counts based on active goods
   const categoryCounts = useMemo(() => {
-    const counts = { all: goods.length };
-    goods.forEach((item) => {
+    const counts = { all: activeGoods.length };
+    activeGoods.forEach((item) => {
       const cat = item.category || 'other';
       // Normalize groceries synonyms
       const normalizedCat = (cat === 'food_groceries' || cat === 'Food&Groceries' || cat === 'food-groceries')
@@ -90,11 +96,11 @@ export default function CategoryProductsPage({
       counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
     });
     return counts;
-  }, [goods]);
+  }, [activeGoods]);
 
   // Filter goods based on search, condition, price, and sort
   const filteredGoods = useMemo(() => {
-    return goods.filter((item) => {
+    return activeGoods.filter((item) => {
       // 1. Search Query
       if (searchQuery && searchQuery.trim() !== '') {
         const q = searchQuery.trim().toLowerCase();
@@ -247,7 +253,7 @@ export default function CategoryProductsPage({
               {/* Quick stats pills */}
               <div className="flex flex-wrap items-center gap-2 mt-4">
                 <span className="badge bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-xs px-2.5 py-1">
-                  <strong>{goods.length}</strong> Total Items
+                  <strong>{activeGoods.length}</strong> Active Items
                 </span>
                 <span className="badge bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs px-2.5 py-1">
                   <strong>{GOODS_CATEGORIES.length - 1}</strong> Departments
@@ -478,9 +484,7 @@ export default function CategoryProductsPage({
                         ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
                         : 0;
 
-                      const daysLeft = item.expiresAt
-                        ? Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
-                        : 30;
+                      const daysLeft = getProductDaysLeft(item);
 
                       return (
                         <div
