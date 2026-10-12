@@ -13,7 +13,8 @@ import {
   Building2,
   Image as ImageIcon,
   ArrowRight,
-  Layers
+  Layers,
+  SlidersHorizontal
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
@@ -32,6 +33,7 @@ export default function GoodsMarketplace({
   const [selectedCondition, setSelectedCondition] = useState('all');
   const [maxPrice, setMaxPrice] = useState(1000000);
   const [sortBy, setSortBy] = useState('newest');
+  const [showFilters, setShowFilters] = useState(false);
 
   // Multi-filter matching logic
   const filteredGoods = useMemo(() => {
@@ -99,25 +101,25 @@ export default function GoodsMarketplace({
   };
 
   return (
-    <div className="py-5 sm:py-8">
+    <div className="py-3 sm:py-5">
       <div className="container mx-auto px-4">
 
-        {/* Marketplace Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        {/* Marketplace Header (Compact) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 sm:mb-4">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white flex items-start sm:items-center gap-2.5">
-              <ShoppingBag className="w-6 h-6 sm:w-7 sm:h-7 text-indigo-400 shrink-0 mt-1 sm:mt-0" />
+            <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-indigo-400 shrink-0" />
               <span>Products, Groceries &amp; <span className="text-gradient">Goods Marketplace</span></span>
             </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              General users get <strong className="text-cyan-300">1 item / 30-day listing</strong>. Verified Businesses (₹500/mo) list <strong className="text-amber-300">unlimited items &amp; groceries</strong>.
+            <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5">
+              General users: <strong className="text-cyan-300">1 item / 30 days</strong> • Verified Businesses (₹500/mo): <strong className="text-amber-300">unlimited items</strong>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto self-start md:self-auto">
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
             <button
               onClick={() => onViewAll && onViewAll(selectedCategory)}
-              className="btn btn-secondary text-xs font-bold px-3.5 py-2.5 flex items-center gap-1.5 border-indigo-500/30 hover:border-indigo-500/60 text-indigo-300 hover:text-white transition-all shadow-md cursor-pointer"
+              className="btn btn-secondary text-xs font-bold px-3 py-1.5 flex items-center gap-1 border-indigo-500/30 hover:border-indigo-500/60 text-indigo-300 hover:text-white transition-all shadow-sm cursor-pointer"
               title="Open full category-wise product page"
             >
               <span>View All</span>
@@ -126,301 +128,305 @@ export default function GoodsMarketplace({
 
             <button
               onClick={openPostGoodsModal}
-              className="btn btn-warm text-xs font-bold px-4 py-2.5 shadow-lg shadow-rose-500/20"
+              className="btn btn-warm text-xs font-bold px-3.5 py-1.5 shadow-md shadow-rose-500/20 flex items-center gap-1"
             >
-              <PlusCircle className="w-4 h-4" />
-              <span>List Product for Sale</span>
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>List Product</span>
             </button>
           </div>
         </div>
 
-        {/* Filter Controls Bar */}
-        <div className="glass-card p-3 sm:p-4 mb-6 sm:mb-8 bg-slate-900/60 border border-white/10 rounded-2xl">
-
-          {/* Category Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-3 sm:mb-4 scrollbar-none border-b border-white/10 -mx-3 px-3 sm:mx-0 sm:px-0">
-            {GOODS_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${selectedCategory === cat.id
-                  ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
-                  : 'bg-white/5 text-gray-300 hover:bg-white/10'
+        {/* Slim Filter Controls Bar */}
+        <div className="glass-card p-2 sm:p-2.5 mb-3 sm:mb-4 bg-slate-900/60 border border-white/10 rounded-xl">
+          <div className="flex items-center justify-between gap-2">
+            {/* Category Tabs */}
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-1 py-0.5">
+              {GOODS_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 cursor-pointer ${
+                    selectedCategory === cat.id
+                      ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-sm shadow-indigo-500/30'
+                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
                   }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-
-          {/* Sub-Filters: Condition, Price Slider & Sort */}
-          <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-end">
-
-            {/* Condition Filter */}
-            <div>
-              <label className="label text-xs">Condition / Type</label>
-              <select
-                value={selectedCondition}
-                onChange={(e) => setSelectedCondition(e.target.value)}
-                className="input-field text-xs py-2 bg-slate-900 text-white border-white/20 font-bold"
-              >
-                <option value="all" className="bg-slate-900 text-white py-1">All Conditions &amp; Fresh Goods</option>
-                <option value="Brand New / Fresh" className="bg-slate-900 text-white py-1">Brand New / Fresh Pantry</option>
-                <option value="Like New" className="bg-slate-900 text-white py-1">Like New</option>
-                <option value="Excellent" className="bg-slate-900 text-white py-1">Excellent</option>
-                <option value="Good" className="bg-slate-900 text-white py-1">Good</option>
-                <option value="Fair" className="bg-slate-900 text-white py-1">Fair</option>
-              </select>
+                >
+                  {cat.name}
+                </button>
+              ))}
             </div>
 
-            {/* Max Price Slider */}
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="label text-xs mb-0">Max Price</label>
-                <span className="text-xs font-bold text-indigo-400">₹{maxPrice.toLocaleString('en-IN')}</span>
+            {/* Toggle Filters Button */}
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 transition-all cursor-pointer ${
+                showFilters || selectedCondition !== 'all' || maxPrice < 1000000 || sortBy !== 'newest'
+                  ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-500/40'
+                  : 'bg-white/5 text-gray-400 hover:text-white border border-white/5'
+              }`}
+              title="Filter by condition, price, or sort order"
+            >
+              <SlidersHorizontal className="w-3 h-3 text-indigo-400" />
+              <span className="hidden sm:inline">Filters</span>
+            </button>
+          </div>
+
+          {/* Expandable Sub-Filters (Condition, Price Slider & Sort) */}
+          {showFilters && (
+            <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2.5 mt-2 border-t border-white/10 items-end animate-fade-in">
+              <div>
+                <label className="label text-[10px] mb-0.5">Condition</label>
+                <select
+                  value={selectedCondition}
+                  onChange={(e) => setSelectedCondition(e.target.value)}
+                  className="input-field text-xs py-1.5 bg-slate-900 text-white border-white/20 font-bold"
+                >
+                  <option value="all">All Conditions &amp; Fresh Goods</option>
+                  <option value="Brand New / Fresh">Brand New / Fresh Pantry</option>
+                  <option value="Like New">Like New</option>
+                  <option value="Excellent">Excellent</option>
+                  <option value="Good">Good</option>
+                  <option value="Fair">Fair</option>
+                </select>
               </div>
-              <input
-                type="range"
-                min="50"
-                max="1000000"
-                step="1000"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="w-full accent-indigo-500 bg-white/10 rounded-lg cursor-pointer h-1.5"
-              />
-            </div>
 
-            {/* Sort Order */}
-            <div>
-              <label className="label text-xs">Sort By</label>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="input-field text-xs py-2 bg-slate-900 text-white border-white/20 font-bold"
-              >
-                <option value="newest" className="bg-slate-900 text-white py-1">Newest Listings</option>
-                <option value="price-low" className="bg-slate-900 text-white py-1">Price: Low to High</option>
-                <option value="price-high" className="bg-slate-900 text-white py-1">Price: High to Low</option>
-              </select>
-            </div>
+              <div>
+                <div className="flex justify-between items-center mb-0.5">
+                  <label className="label text-[10px] mb-0">Max Price</label>
+                  <span className="text-[11px] font-bold text-indigo-400">₹{maxPrice.toLocaleString('en-IN')}</span>
+                </div>
+                <input
+                  type="range"
+                  min="50"
+                  max="1000000"
+                  step="1000"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  className="w-full accent-indigo-500 bg-white/10 rounded-lg cursor-pointer h-1"
+                />
+              </div>
 
-            {/* Reset Button */}
-            <div className="flex items-end h-full min-[520px]:col-span-2 lg:col-span-1">
-              <button
-                onClick={resetFilters}
-                className="btn btn-secondary w-full py-2 text-xs font-bold flex items-center justify-center gap-1.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Filters</span>
-              </button>
-            </div>
+              <div>
+                <label className="label text-[10px] mb-0.5">Sort By</label>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="input-field text-xs py-1.5 bg-slate-900 text-white border-white/20 font-bold"
+                >
+                  <option value="newest">Newest Listings</option>
+                  <option value="price-low">Price: Low to High</option>
+                  <option value="price-high">Price: High to Low</option>
+                </select>
+              </div>
 
-          </div>
+              <div>
+                <button
+                  onClick={resetFilters}
+                  className="btn btn-secondary w-full py-1.5 text-xs font-bold flex items-center justify-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Results Counter & View All Quick Link */}
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <p className="text-xs text-gray-400">
-            Showing <strong className="text-white">{Math.min(displayedGoods.length, 5)}</strong> of <strong className="text-white">{filteredGoods.length}</strong> products
+        <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2 text-xs">
+          <p className="text-[11px] sm:text-xs text-gray-400">
+            Showing <strong className="text-white">{Math.min(displayedGoods.length, 5)}</strong> of <strong className="text-white">{filteredGoods.length}</strong> items
             {filteredGoods.length > 5 && (
-              <span className="text-indigo-400 font-semibold ml-1.5">(Top 5 featured on homepage)</span>
+              <span className="text-indigo-400/90 font-medium ml-1">(top 5 featured)</span>
             )}
           </p>
           <button
             onClick={() => onViewAll && onViewAll(selectedCategory)}
-            className="text-xs font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 hover:underline cursor-pointer"
+            className="text-[11px] sm:text-xs font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 hover:underline cursor-pointer"
           >
             <span>View All Category-wise</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3 h-3" />
           </button>
         </div>
 
-        {/* Item Cards Grid (Max 5 Displayed) */}
+        {/* Item Cards Grid (Compact 5-column / Single row on desktop) */}
         {displayedGoods.length > 0 ? (
           <div>
-            <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+            <div className="grid grid-cols-2 min-[540px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
               {displayedGoods.map((item) => {
-              const isFav = favorites.includes(item.id);
-              const discount = item.originalPrice
-                ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
-                : 0;
+                const isFav = favorites.includes(item.id);
+                const discount = item.originalPrice
+                  ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+                  : 0;
 
-              // Calculate 30-day expiration days left
-              const daysLeft = item.expiresAt
-                ? Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
-                : 30;
+                const daysLeft = item.expiresAt
+                  ? Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
+                  : 30;
 
-              return (
-                <div
-                  key={item.id}
-                  className="glass-card overflow-hidden flex flex-col group relative border border-white/10 hover:border-indigo-500/50 transition-all duration-300"
-                >
-                  {/* Image Container */}
-                  <div className="relative aspect-[4/3] overflow-hidden bg-slate-900 cursor-pointer" onClick={() => onSelectItem(item)}>
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      onError={(e) => handleImageError(e, DEFAULT_PRODUCT_FALLBACK)}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
+                return (
+                  <div
+                    key={item.id}
+                    className="glass-card overflow-hidden flex flex-col group relative border border-white/10 hover:border-indigo-500/50 transition-all duration-300 rounded-xl hover:shadow-lg hover:shadow-indigo-500/10"
+                  >
+                    {/* Compact Image Container */}
+                    <div
+                      className="relative aspect-[16/11] overflow-hidden bg-slate-950 cursor-pointer"
+                      onClick={() => onSelectItem(item)}
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        onError={(e) => handleImageError(e, DEFAULT_PRODUCT_FALLBACK)}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
 
-                    {/* Condition Pill */}
-                    <div className="absolute top-3 left-3 flex flex-col gap-1">
-                      <span className={`badge ${getConditionBadgeClass(item.condition)} shadow-lg`}>
-                        {item.condition}
-                      </span>
+                      {/* Top Badges */}
+                      <div className="absolute top-2 left-2 flex flex-col gap-0.5 z-10">
+                        <span className={`badge ${getConditionBadgeClass(item.condition)} text-[9px] px-1.5 py-0.5 shadow-md`}>
+                          {item.condition}
+                        </span>
 
-                      {/* 30-Day Listing Validity Badge */}
-                      <span className="badge bg-slate-950/80 text-cyan-300 border border-cyan-400/40 text-[10px] lowercase tracking-normal">
-                        <Clock className="w-3 h-3 text-cyan-400" />
-                        {daysLeft > 0 ? `${daysLeft}d validity` : 'expired'}
-                      </span>
+                        <span className="badge bg-slate-950/80 text-cyan-300 border border-cyan-400/40 text-[8px] px-1 py-0.2 lowercase tracking-normal">
+                          <Clock className="w-2.5 h-2.5 text-cyan-400" />
+                          {daysLeft > 0 ? `${daysLeft}d` : 'exp'}
+                        </span>
+                      </div>
+
+                      {/* Discount Badge */}
+                      {discount > 0 && (
+                        <div className="absolute top-2 right-2 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-full shadow-md z-10">
+                          -{discount}%
+                        </div>
+                      )}
+
+                      {/* Photo Count */}
+                      {item.images && item.images.length > 1 && (
+                        <div className="absolute bottom-2 left-2 flex items-center z-10 pointer-events-none">
+                          <span className="badge bg-black/80 backdrop-blur-sm text-cyan-300 border border-cyan-400/40 text-[8px] font-bold flex items-center gap-0.5 px-1 py-0.2 shadow-sm">
+                            <ImageIcon className="w-2.5 h-2.5" />
+                            {item.images.length}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Favorite Heart Button */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavorite(item.id);
+                        }}
+                        className="absolute bottom-2 right-2 p-1.5 rounded-full bg-slate-950/70 border border-white/20 text-white hover:bg-rose-500 transition-colors shadow-md z-10 cursor-pointer"
+                        title={isFav ? 'Remove Favorite' : 'Save Favorite'}
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-rose-500 fill-rose-500' : 'text-white'}`} />
+                      </button>
                     </div>
 
-                    {/* Discount Badge */}
-                    {discount > 0 && (
-                      <div className="absolute top-3 right-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full shadow-lg">
-                        -{discount}% OFF
-                      </div>
-                    )}
+                    {/* Compact Body Content */}
+                    <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
+                      <div>
+                        {/* Category & Location */}
+                        <div className="flex items-center justify-between gap-1 text-[10px] text-gray-400 mb-1">
+                          <span className="uppercase font-bold tracking-wider text-indigo-400 truncate text-[9px]">
+                            {GOODS_CATEGORIES.find(c => c.id === item.category)?.name || item.category}
+                          </span>
+                          <span className="flex items-center gap-0.5 min-w-0 truncate text-[10px]">
+                            <MapPin className="w-2.5 h-2.5 text-rose-400 shrink-0" />
+                            <span className="truncate">{item.location}</span>
+                          </span>
+                        </div>
 
-                    {/* Photo Count Indicator */}
-                    {item.images && item.images.length > 1 && (
-                      <div className="absolute bottom-3 left-3 flex items-center gap-1.5 z-10 pointer-events-none">
-                        <span className="badge bg-black/80 backdrop-blur-sm text-cyan-300 border border-cyan-400/40 text-[10px] font-bold flex items-center gap-1 shadow-md">
-                          <ImageIcon className="w-3 h-3" />
-                          {item.images.length}
-                        </span>
-                      </div>
-                    )}
+                        {/* Title (Single line clamp to save height) */}
+                        <h3
+                          onClick={() => onSelectItem(item)}
+                          className="text-xs sm:text-[13px] font-bold text-white group-hover:text-indigo-300 transition-colors line-clamp-1 cursor-pointer mb-1.5 leading-snug"
+                          title={item.title}
+                        >
+                          {item.title}
+                        </h3>
 
-                    {/* Favorite Heart Button */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFavorite(item.id);
-                      }}
-                      className="absolute bottom-3 right-3 p-2 rounded-full bg-slate-950/70 border border-white/20 text-white hover:bg-rose-500 transition-colors shadow-lg z-10"
-                      title={isFav ? 'Remove Favorite' : 'Save Favorite'}
-                    >
-                      <Heart className={`w-4 h-4 ${isFav ? 'text-rose-500 fill-rose-500' : 'text-white'}`} />
-                    </button>
-                  </div>
-
-                  {/* Body Content */}
-                  <div className="p-4 flex-1 flex flex-col justify-between">
-                    <div>
-                      {/* Category & Location */}
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-gray-400 mb-2">
-                        <span className="uppercase font-bold tracking-wider text-indigo-400">
-                          {GOODS_CATEGORIES.find(c => c.id === item.category)?.name || item.category}
-                        </span>
-                        <span className="flex items-center gap-1 min-w-0 truncate">
-                          <MapPin className="w-3 h-3 text-rose-400" />
-                          {item.location}
-                        </span>
-                      </div>
-
-                      {/* Title */}
-                      <h3
-                        onClick={() => onSelectItem(item)}
-                        className="text-sm font-bold text-white group-hover:text-indigo-300 transition-colors line-clamp-2 cursor-pointer mb-2"
-                      >
-                        {item.title}
-                      </h3>
-
-                      {/* Seller Tag & Business Tier Badge */}
-                      <div className={`p-2 rounded-xl mb-3 border ${item.sellerType === 'business'
-                        ? 'bg-amber-500/10 border-amber-500/30'
-                        : 'bg-white/5 border-white/5'
-                        }`}>
-                        <div className="flex items-center gap-2">
-                          <img
-                            src={item.sellerAvatar}
-                            alt={item.sellerName}
-                            onError={(e) => handleImageError(e, DEFAULT_AVATAR_FALLBACK)}
-                            className="w-5 h-5 rounded-full object-cover"
-                          />
-                          <div className="flex-1 truncate">
-                            <span className="text-[11px] font-semibold text-white block truncate">{item.sellerName}</span>
-
-                            {item.sellerType === 'business' ? (
-                              <span className="text-[10px] text-amber-300 font-extrabold flex items-center gap-1">
-                                <Building2 className="w-3 h-3 text-amber-400" />
-                                Verified Business (₹500/mo)
+                        {/* Sleek Inline Seller Tag */}
+                        <div className="flex items-center justify-between text-[10px] text-gray-400 mb-2 pt-1 border-t border-white/5">
+                          <div className="flex items-center gap-1.5 min-w-0 truncate">
+                            <img
+                              src={item.sellerAvatar}
+                              alt={item.sellerName}
+                              onError={(e) => handleImageError(e, DEFAULT_AVATAR_FALLBACK)}
+                              className="w-4 h-4 rounded-full object-cover shrink-0"
+                            />
+                            <span className="truncate text-gray-300 font-medium text-[10px]">{item.sellerName}</span>
+                            {item.sellerType === 'business' && (
+                              <span className="text-[8px] text-amber-300 font-extrabold bg-amber-500/15 border border-amber-500/30 px-1 rounded shrink-0">
+                                Biz
                               </span>
-                            ) : (
-                              <span className="text-[10px] text-gray-400 block truncate">General Seller (1 Item Max)</span>
                             )}
                           </div>
-                          <div className="flex items-center text-[11px] text-amber-400 font-bold">
-                            <Star className="w-3 h-3 fill-amber-400 mr-0.5" />
+                          <div className="flex items-center text-[10px] text-amber-400 font-bold shrink-0 ml-1">
+                            <Star className="w-2.5 h-2.5 fill-amber-400 mr-0.5" />
                             {item.sellerRating}
                           </div>
                         </div>
                       </div>
 
-                    </div>
-
-                    {/* Pricing & Actions */}
-                    <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-lg font-extrabold text-white">
-                          ₹{item.price}
-                        </div>
-                        {item.originalPrice && (
-                          <div className="text-[11px] text-gray-400 line-through">
-                            ₹{item.originalPrice}
+                      {/* Pricing & Actions */}
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-1.5">
+                        <div className="min-w-0">
+                          <div className="text-sm sm:text-base font-extrabold text-white leading-tight">
+                            ₹{item.price}
                           </div>
-                        )}
-                      </div>
+                          {item.originalPrice && (
+                            <div className="text-[10px] text-gray-400 line-through leading-tight">
+                              ₹{item.originalPrice}
+                            </div>
+                          )}
+                        </div>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => onSelectItem(item)}
-                          className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-colors"
-                          title="Quick View Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => onSelectItem(item)}
+                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-colors cursor-pointer"
+                            title="Quick View Details"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
 
-                        <button
-                          onClick={() => onAddToCart(item)}
-                          className="btn btn-primary text-xs px-3 py-2 font-bold shadow-md"
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5" />
-                          <span>Buy</span>
-                        </button>
+                          <button
+                            onClick={() => onAddToCart(item)}
+                            className="btn btn-primary text-[11px] px-2.5 py-1.5 font-bold shadow-sm cursor-pointer flex items-center gap-1"
+                          >
+                            <ShoppingCart className="w-3 h-3" />
+                            <span>Buy</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* View All Category-Wise Callout Banner */}
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-slate-900 border border-indigo-500/25 backdrop-blur-sm shadow-xl">
-            <div className="flex items-center gap-3 text-center sm:text-left">
-              <div className="p-2.5 rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 shrink-0">
-                <Layers className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-white">Looking for all products &amp; groceries?</h4>
-                <p className="text-xs text-gray-400">
-                  Explore complete directory of {goods.length} items organized by category
-                </p>
-              </div>
+                );
+              })}
             </div>
-            <button
-              onClick={() => onViewAll && onViewAll(selectedCategory)}
-              className="btn btn-primary text-xs px-4 py-2.5 font-bold shadow-md shadow-indigo-500/25 flex items-center gap-2 shrink-0 w-full sm:w-auto justify-center cursor-pointer"
-            >
-              <span>View All Category-wise</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+
+            {/* Compact View All Callout Banner */}
+            <div className="mt-4 sm:mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-slate-900 border border-indigo-500/20 backdrop-blur-sm shadow-md">
+              <div className="flex items-center gap-2.5 text-center sm:text-left">
+                <div className="p-2 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 shrink-0">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-bold text-white">Looking for all products &amp; groceries?</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-400">
+                    Explore complete directory of {goods.length} items organized by category
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => onViewAll && onViewAll(selectedCategory)}
+                className="btn btn-primary text-xs px-3.5 py-1.5 font-bold shadow-sm flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-center cursor-pointer"
+              >
+                <span>View All Category-wise</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-        </div>
         ) : (
           /* Empty State */
           <div className="glass-card p-6 sm:p-12 text-center max-w-lg mx-auto rounded-3xl border border-white/10">
