@@ -11,7 +11,9 @@ import {
   PlusCircle,
   Clock,
   Building2,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ArrowRight,
+  Layers
 } from 'lucide-react';
 import { GOODS_CATEGORIES } from '../data/initialData';
 import { handleImageError, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AVATAR_FALLBACK } from '../utils/imageUtils';
@@ -23,7 +25,8 @@ export default function GoodsMarketplace({
   favorites,
   onToggleFavorite,
   searchQuery,
-  openPostGoodsModal
+  openPostGoodsModal,
+  onViewAll
 }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedCondition, setSelectedCondition] = useState('all');
@@ -75,6 +78,11 @@ export default function GoodsMarketplace({
     });
   }, [goods, selectedCategory, selectedCondition, maxPrice, searchQuery, sortBy]);
 
+  // Keep max 5 items on the homepage marketplace showcase
+  const displayedGoods = useMemo(() => {
+    return filteredGoods.slice(0, 5);
+  }, [filteredGoods]);
+
   const resetFilters = () => {
     setSelectedCategory('all');
     setSelectedCondition('all');
@@ -106,13 +114,24 @@ export default function GoodsMarketplace({
             </p>
           </div>
 
-          <button
-            onClick={openPostGoodsModal}
-            className="btn btn-warm text-xs font-bold w-full sm:w-auto self-start md:self-auto px-4 py-2.5 shadow-lg shadow-rose-500/20"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>List Product for Sale</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto self-start md:self-auto">
+            <button
+              onClick={() => onViewAll && onViewAll(selectedCategory)}
+              className="btn btn-secondary text-xs font-bold px-3.5 py-2.5 flex items-center gap-1.5 border-indigo-500/30 hover:border-indigo-500/60 text-indigo-300 hover:text-white transition-all shadow-md cursor-pointer"
+              title="Open full category-wise product page"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={openPostGoodsModal}
+              className="btn btn-warm text-xs font-bold px-4 py-2.5 shadow-lg shadow-rose-500/20"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>List Product for Sale</span>
+            </button>
+          </div>
         </div>
 
         {/* Filter Controls Bar */}
@@ -199,17 +218,28 @@ export default function GoodsMarketplace({
           </div>
         </div>
 
-        {/* Results Counter */}
-        <div className="flex items-center justify-between mb-4">
+        {/* Results Counter & View All Quick Link */}
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <p className="text-xs text-gray-400">
-            Showing <strong className="text-white">{filteredGoods.length}</strong> products for sale
+            Showing <strong className="text-white">{Math.min(displayedGoods.length, 5)}</strong> of <strong className="text-white">{filteredGoods.length}</strong> products
+            {filteredGoods.length > 5 && (
+              <span className="text-indigo-400 font-semibold ml-1.5">(Top 5 featured on homepage)</span>
+            )}
           </p>
+          <button
+            onClick={() => onViewAll && onViewAll(selectedCategory)}
+            className="text-xs font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 hover:underline cursor-pointer"
+          >
+            <span>View All Category-wise</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* Item Cards Grid */}
-        {filteredGoods.length > 0 ? (
-          <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-            {filteredGoods.map((item) => {
+        {/* Item Cards Grid (Max 5 Displayed) */}
+        {displayedGoods.length > 0 ? (
+          <div>
+            <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+              {displayedGoods.map((item) => {
               const isFav = favorites.includes(item.id);
               const discount = item.originalPrice
                 ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
@@ -368,6 +398,29 @@ export default function GoodsMarketplace({
               );
             })}
           </div>
+
+          {/* View All Category-Wise Callout Banner */}
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-slate-900 border border-indigo-500/25 backdrop-blur-sm shadow-xl">
+            <div className="flex items-center gap-3 text-center sm:text-left">
+              <div className="p-2.5 rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 shrink-0">
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white">Looking for all products &amp; groceries?</h4>
+                <p className="text-xs text-gray-400">
+                  Explore complete directory of {goods.length} items organized by category
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => onViewAll && onViewAll(selectedCategory)}
+              className="btn btn-primary text-xs px-4 py-2.5 font-bold shadow-md shadow-indigo-500/25 flex items-center gap-2 shrink-0 w-full sm:w-auto justify-center cursor-pointer"
+            >
+              <span>View All Category-wise</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
         ) : (
           /* Empty State */
           <div className="glass-card p-6 sm:p-12 text-center max-w-lg mx-auto rounded-3xl border border-white/10">

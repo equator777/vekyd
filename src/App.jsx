@@ -8,6 +8,7 @@ import TradeDirectory from './components/TradeDirectory';
 import Footer from './components/Footer';
 import MobileBottomNav from './components/MobileBottomNav';
 import SponsorPage from './components/SponsorPage';
+import CategoryProductsPage from './components/CategoryProductsPage';
 
 // Modals & Control Consoles
 import PostGoodsModal from './components/Modals/PostGoodsModal';
@@ -64,8 +65,9 @@ const CACHES_WERE_PURGED = checkAndPurgeStaleCacheOnDeploy();
 
 export default function App() {
   // Navigation & Search State
-  const [activeTab, setActiveTab] = useState('goods'); // 'goods' | 'trades' | 'sponsor'
+  const [activeTab, setActiveTab] = useState('goods'); // 'goods' | 'trades' | 'sponsor' | 'all-goods'
   const [selectedSponsor, setSelectedSponsor] = useState(null);
+  const [selectedProductCategory, setSelectedProductCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTrade, setSelectedTrade] = useState('all');
 
@@ -236,8 +238,12 @@ export default function App() {
             );
             if (matched) setSelectedSponsor(matched);
           }
+        } else if (tabParam === 'all-goods') {
+          setActiveTab('all-goods');
+          const catParam = qs.get('cat');
+          if (catParam) setSelectedProductCategory(catParam);
         } else if (!tabParam) {
-          setActiveTab(prev => prev === 'sponsor' ? 'goods' : prev);
+          setActiveTab(prev => (prev === 'sponsor' || prev === 'all-goods') ? 'goods' : prev);
         }
       } catch (err) {
         console.warn('URL routing parse error:', err);
@@ -463,6 +469,43 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Category-wise All Products Handlers
+  const handleOpenAllProducts = (category = 'all') => {
+    setSelectedProductCategory(category || 'all');
+    setActiveTab('all-goods');
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'all-goods');
+      if (category && category !== 'all') {
+        url.searchParams.set('cat', category);
+      } else {
+        url.searchParams.delete('cat');
+      }
+      window.history.pushState({}, '', url.toString());
+    } catch (e) {
+      console.warn('URL update failed:', e);
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackFromAllProducts = () => {
+    setActiveTab('goods');
+    setSelectedProductCategory('all');
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('cat');
+      window.history.pushState({}, '', url.toString());
+    } catch (e) {
+      console.warn('URL cleanup failed:', e);
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Cart Handlers
   const handleAddToCart = (item) => {
     setCartItems(prev => {
@@ -572,6 +615,17 @@ export default function App() {
           sponsor={selectedSponsor}
           onBack={handleBackFromSponsor}
         />
+      ) : activeTab === 'all-goods' ? (
+        <CategoryProductsPage
+          goods={goods}
+          onSelectItem={(item) => setSelectedItemForDetail(item)}
+          onAddToCart={handleAddToCart}
+          favorites={favorites}
+          onToggleFavorite={handleToggleFavorite}
+          openPostGoodsModal={handleOpenSellModal}
+          onBack={handleBackFromAllProducts}
+          initialCategory={selectedProductCategory}
+        />
       ) : (
         <>
           {/* Hero Showcase */}
@@ -613,6 +667,7 @@ export default function App() {
                 searchQuery={searchQuery}
                 openPostGoodsModal={handleOpenSellModal}
                 openQuickUploadModal={() => setIsQuickUploadOpen(true)}
+                onViewAll={handleOpenAllProducts}
               />
             ) : (
               <TradeDirectory

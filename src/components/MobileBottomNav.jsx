@@ -22,10 +22,11 @@ export default function MobileBottomNav({
         {/* Marketplace Tab */}
         <button
           onClick={() => setActiveTab('goods')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl transition-all ${activeTab === 'goods'
+          className={`flex flex-col items-center gap-1 py-1.5 px-2 min-w-[54px] rounded-2xl transition-all ${
+            activeTab === 'goods' || activeTab === 'all-goods'
               ? 'text-indigo-400 bg-indigo-500/15 border border-indigo-500/30 font-bold'
               : 'text-gray-400 hover:text-white'
-            }`}
+          }`}
         >
           <ShoppingBag className="w-5 h-5" />
           <span className="text-[10px]">Market</span>
