@@ -240,12 +240,20 @@ export default function GoodsMarketplace({
 
         {/* Results Counter & View All Quick Link */}
         <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2 text-xs">
-          <p className="text-[11px] sm:text-xs text-gray-400">
-            Showing <strong className="text-white">{Math.min(displayedGoods.length, 5)}</strong> of <strong className="text-white">{filteredGoods.length}</strong> items
-            {filteredGoods.length > 5 && (
-              <span className="text-indigo-400/90 font-medium ml-1">(top 5 featured)</span>
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] sm:text-xs text-gray-400">
+              Showing <strong className="text-white">{Math.min(displayedGoods.length, 5)}</strong> of <strong className="text-white">{filteredGoods.length}</strong> items
+              {filteredGoods.length > 5 && (
+                <span className="text-indigo-400/90 font-medium ml-1">(top 5 featured)</span>
+              )}
+            </p>
+            {displayedGoods.length > 2 && (
+              <span className="lg:hidden text-[9px] text-cyan-300 font-semibold bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <span>Swipe</span>
+                <ArrowRight className="w-2.5 h-2.5" />
+              </span>
             )}
-          </p>
+          </div>
           <button
             onClick={() => onViewAll && onViewAll(selectedCategory)}
             className="text-[11px] sm:text-xs font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 hover:underline cursor-pointer"
@@ -255,10 +263,10 @@ export default function GoodsMarketplace({
           </button>
         </div>
 
-        {/* Item Cards Grid (Compact 5-column / Single row on desktop) */}
+        {/* Item Cards: 5 Products in Single Horizontal Swipeable Row on Mobile, 5-Column Grid on Desktop */}
         {displayedGoods.length > 0 ? (
           <div>
-            <div className="grid grid-cols-2 min-[540px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+            <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3.5 overflow-x-auto lg:overflow-x-visible pb-3 pt-1 snap-x snap-mandatory scroll-smooth no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
               {displayedGoods.map((item) => {
                 const isFav = favorites.includes(item.id);
                 const discount = item.originalPrice
@@ -270,7 +278,7 @@ export default function GoodsMarketplace({
                 return (
                   <div
                     key={item.id}
-                    className="glass-card overflow-hidden flex flex-col group relative border border-white/10 hover:border-indigo-500/50 transition-all duration-300 rounded-xl hover:shadow-lg hover:shadow-indigo-500/10"
+                    className="w-[165px] sm:w-[190px] lg:w-auto shrink-0 snap-start glass-card overflow-hidden flex flex-col group relative border border-white/10 hover:border-indigo-500/50 transition-all duration-300 rounded-xl hover:shadow-lg hover:shadow-indigo-500/10"
                   >
                     {/* Compact Image Container */}
                     <div
