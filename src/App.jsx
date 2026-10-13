@@ -35,7 +35,10 @@ import {
   fetchProductsFromGoogleSheets,
   saveProductToGoogleSheets,
   deleteProductFromGoogleSheets,
-  syncAllProductsToGoogleSheets
+  syncAllProductsToGoogleSheets,
+  fetchTradesmenFromGoogleSheets,
+  saveTradesmanToGoogleSheets,
+  syncAllTradesmenToGoogleSheets
 } from './utils/googleSheetSync';
 import { isProductExpired, filterActiveGoods } from './utils/productUtils';
 import { deleteProductCloudinaryImages } from './utils/cloudinary';
@@ -126,9 +129,19 @@ export default function App() {
   });
 
   const [tradesmen, setTradesmen] = useState(() => {
-    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_TRADESMEN);
+    let savedTradesmen = [];
     const saved = localStorage.getItem('tc_tradesmen_v3');
-    return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_TRADESMEN);
+    if (saved) {
+      try {
+        savedTradesmen = JSON.parse(saved);
+      } catch (_) {}
+    }
+    const map = new Map();
+    INITIAL_TRADESMEN.forEach(item => { if (item && item.id) map.set(item.id, item); });
+    if (Array.isArray(savedTradesmen)) {
+      savedTradesmen.forEach(item => { if (item && item.id) map.set(item.id, item); });
+    }
+    return sanitizeCurrency(Array.from(map.values()));
   });
 
   const [ads, setAds] = useState(() => {
@@ -228,6 +241,32 @@ export default function App() {
     };
 
     syncLiveGoodsFromSheets();
+    return () => { isMounted = false; };
+  }, []);
+
+  // Real-Time Universal Sync with Google Sheets Services/Tradesmen (Runs automatically on Mobile & Desktop)
+  useEffect(() => {
+    let isMounted = true;
+    const syncLiveTradesmenFromSheets = async () => {
+      try {
+        const liveTradesmen = await fetchTradesmenFromGoogleSheets();
+        if (isMounted && liveTradesmen && liveTradesmen.length > 0) {
+          console.log(`[Google Sheet Sync] Successfully received ${liveTradesmen.length} live trade specialists from Google Sheets.`);
+          setTradesmen(prev => {
+            const map = new Map();
+            prev.forEach(item => { if (item.id) map.set(item.id, item); });
+            liveTradesmen.forEach(item => { if (item.id) map.set(item.id, item); });
+            const merged = Array.from(map.values());
+            localStorage.setItem('tc_tradesmen_v3', JSON.stringify(merged));
+            return sanitizeCurrency(merged);
+          });
+        }
+      } catch (err) {
+        console.warn('[Google Sheet Sync] Live tradesmen query notice:', err);
+      }
+    };
+
+    syncLiveTradesmenFromSheets();
     return () => { isMounted = false; };
   }, []);
   useEffect(() => { localStorage.setItem('tc_tradesmen_v3', JSON.stringify(tradesmen)); }, [tradesmen]);
@@ -687,6 +726,7 @@ export default function App() {
     setActiveTab('trades');
     setSelectedTrade(catId);
     showToast(`✓ Welcome ${newPro.name}! Profile registered under ${catName}.`);
+    saveTradesmanToGoogleSheets(newPro);
     syncLiveToGitHub(users, goods, updatedTradesmen, ads, updatedCategories, `tradesmen: register craftsman profile "${newPro.name}" (${catName})`);
   };
 

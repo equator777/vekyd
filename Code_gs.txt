@@ -26,6 +26,13 @@ function doGet(e) {
     if (action === "getproducts" || action === "getgoods") {
       return getProductsOutput();
     }
+
+    // -------------------------------------------------------------
+    // Branch: Get All Active Trade Specialists / Services via GET (PUBLIC)
+    // -------------------------------------------------------------
+    if (action === "gettradesmen" || action === "getservices" || action === "gettrades") {
+      return getTradesmenOutput();
+    }
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -388,7 +395,65 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 9: Public Property Lead Submission
+    // Branch 9: Get Trade Specialists via POST (Fallback)
+    // -------------------------------------------------------------
+    if (action === "gettradesmen" || action === "getservices" || action === "gettrades") {
+      return getTradesmenOutput();
+    }
+
+    // -------------------------------------------------------------
+    // Branch 10: Register / Save Trade Specialist Profile (PUBLIC)
+    // -------------------------------------------------------------
+    if (action === "savetradesman" || action === "registertrade" || action === "addtradesman") {
+      var tradeSheet = getTradesmenSheet();
+      var pro = data.trade || data.tradesman || data;
+      var proId = String(pro.id || ("t-" + Date.now())).trim();
+      var lastRow = tradeSheet.getLastRow();
+      var existingRowIndex = -1;
+
+      if (lastRow > 1) {
+        var ids = tradeSheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (var t = 0; t < ids.length; t++) {
+          if (String(ids[t][0]).trim() === proId) {
+            existingRowIndex = t + 2;
+            break;
+          }
+        }
+      }
+
+      var rowData = [
+        new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        proId,
+        pro.name || "",
+        pro.tradeCategory || "General",
+        pro.title || "",
+        pro.experienceYears || 0,
+        pro.hourlyRate || 0,
+        pro.location || "",
+        pro.rating || 5,
+        pro.reviewCount || 0,
+        pro.verificationStatus || "Verified Pro",
+        pro.avatar || "",
+        pro.bio || "",
+        JSON.stringify(pro.skills || []),
+        JSON.stringify(pro.portfolio || []),
+        pro.phone || "",
+        pro.email || "",
+        pro.availableNow !== false
+      ];
+
+      if (existingRowIndex > 0) {
+        tradeSheet.getRange(existingRowIndex, 1, 1, rowData.length).setValues([rowData]);
+      } else {
+        tradeSheet.appendRow(rowData);
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({ success: true, id: proId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // -------------------------------------------------------------
+    // Branch 11: Public Property Lead Submission
     // -------------------------------------------------------------
     var leadsSheet = ss.getSheetByName("Leads") || ss.getSheets()[0];
     leadsSheet.appendRow([
@@ -577,5 +642,76 @@ function getProductsOutput() {
   }
 
   return ContentService.createTextOutput(JSON.stringify({ success: true, products: productsList }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// -------------------------------------------------------------
+// Helper: Find or Create "Services" / "Tradesmen" Tab
+// -------------------------------------------------------------
+function getTradesmenSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    var name = sheets[i].getName().trim().toLowerCase();
+    if (name === "services" || name === "tradesmen" || name === "trades") {
+      return sheets[i];
+    }
+  }
+  var newSheet = ss.insertSheet("Services");
+  newSheet.appendRow([
+    "Timestamp", "ID", "Name", "Trade Category", "Title", "Experience Years", 
+    "Hourly Rate", "Location", "Rating", "Review Count", "Verification Status", 
+    "Avatar URL", "Bio", "Skills JSON", "Portfolio JSON", "Phone", "Email", "Available Now"
+  ]);
+  return newSheet;
+}
+
+// -------------------------------------------------------------
+// Helper: Output all registered trade specialists
+// -------------------------------------------------------------
+function getTradesmenOutput() {
+  var sheet = getTradesmenSheet();
+  var lastRow = sheet.getLastRow();
+  var tradesmenList = [];
+
+  if (lastRow > 1) {
+    var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+
+    for (var i = 0; i < data.length; i++) {
+      var row = data[i];
+      var id = String(row[1] || "").trim();
+      if (!id) continue;
+
+      var skills = [];
+      try { skills = row[13] ? JSON.parse(row[13]) : []; } catch (_) {}
+
+      var portfolio = [];
+      try { portfolio = row[14] ? JSON.parse(row[14]) : []; } catch (_) {}
+
+      var t = {
+        id: id,
+        name: String(row[2] || ""),
+        tradeCategory: String(row[3] || "General"),
+        title: String(row[4] || ""),
+        experienceYears: Number(row[5] || 0),
+        hourlyRate: Number(row[6] || 0),
+        location: String(row[7] || ""),
+        rating: Number(row[8] || 5),
+        reviewCount: Number(row[9] || 0),
+        verificationStatus: String(row[10] || "Verified Pro"),
+        avatar: String(row[11] || ""),
+        bio: String(row[12] || ""),
+        skills: skills,
+        portfolio: portfolio,
+        phone: String(row[15] || ""),
+        email: String(row[16] || ""),
+        availableNow: row[17] !== false && String(row[17]).toLowerCase() !== "false"
+      };
+
+      tradesmenList.push(t);
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ success: true, tradesmen: tradesmenList }))
     .setMimeType(ContentService.MimeType.JSON);
 }

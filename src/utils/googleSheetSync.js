@@ -186,3 +186,70 @@ export async function syncAllProductsToGoogleSheets(products) {
   }
   return count;
 }
+
+/**
+ * Fetches the master list of registered trade specialists / services from Google Sheets.
+ * PUBLIC: Any visitor/device can query this.
+ * @returns {Promise<Array<object>|null>}
+ */
+export async function fetchTradesmenFromGoogleSheets() {
+  try {
+    const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?action=gettradesmen`);
+    const data = await res.json();
+    if (data && data.success && Array.isArray(data.tradesmen)) {
+      return data.tradesmen;
+    }
+  } catch (err) {
+    try {
+      const postRes = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'gettradesmen' })
+      });
+      const postData = await postRes.json();
+      if (postData && postData.success && Array.isArray(postData.tradesmen)) {
+        return postData.tradesmen;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+/**
+ * Saves a single trade specialist / craftsman profile to Google Sheets.
+ * @param {object} trade
+ * @returns {Promise<boolean>}
+ */
+export async function saveTradesmanToGoogleSheets(trade) {
+  if (!trade || !trade.name) return false;
+  try {
+    const response = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'savetradesman',
+        trade: trade
+      })
+    });
+    const result = await response.json();
+    return result?.success ?? true;
+  } catch (err) {
+    console.warn('[Google Sheet Sync] Failed to save tradesman to Google Sheet:', err);
+    return false;
+  }
+}
+
+/**
+ * Bulk seeds all active tradesmen into Google Sheets.
+ * @param {Array<object>} tradesmenList
+ * @returns {Promise<number>} count of successfully synced items
+ */
+export async function syncAllTradesmenToGoogleSheets(tradesmenList) {
+  if (!Array.isArray(tradesmenList) || tradesmenList.length === 0) return 0;
+  let count = 0;
+  for (const item of tradesmenList) {
+    const ok = await saveTradesmanToGoogleSheets(item);
+    if (ok) count++;
+  }
+  return count;
+}
