@@ -94,3 +94,95 @@ export async function deleteUserFromGoogleSheets(user, adminSecret = '') {
     return false;
   }
 }
+
+/**
+ * Fetches the master list of active products from Google Sheets.
+ * PUBLIC: Any visitor/device can query this.
+ * @returns {Promise<Array<object>|null>}
+ */
+export async function fetchProductsFromGoogleSheets() {
+  try {
+    const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?action=getproducts`);
+    const data = await res.json();
+    if (data && data.success && Array.isArray(data.products)) {
+      return data.products;
+    }
+  } catch (err) {
+    try {
+      const postRes = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'getproducts' })
+      });
+      const postData = await postRes.json();
+      if (postData && postData.success && Array.isArray(postData.products)) {
+        return postData.products;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+/**
+ * Saves a single product (create or update) to Google Sheets.
+ * @param {object} product
+ * @returns {Promise<boolean>}
+ */
+export async function saveProductToGoogleSheets(product) {
+  if (!product || !product.title) return false;
+  try {
+    const response = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveproduct',
+        product: product
+      })
+    });
+    const result = await response.json();
+    return result?.success ?? true;
+  } catch (err) {
+    console.warn('[Google Sheet Sync] Failed to save product to Google Sheet:', err);
+    return false;
+  }
+}
+
+/**
+ * Deletes a product by ID from Google Sheets.
+ * @param {string} productId
+ * @returns {Promise<boolean>}
+ */
+export async function deleteProductFromGoogleSheets(productId) {
+  if (!productId) return false;
+  try {
+    const response = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'deleteproduct',
+        id: productId
+      })
+    });
+    const result = await response.json();
+    return result?.success ?? true;
+  } catch (err) {
+    console.warn('[Google Sheet Sync] Failed to delete product from Google Sheet:', err);
+    return false;
+  }
+}
+
+/**
+ * Bulk seeds all active products into Google Sheets.
+ * Useful for initializing the Products sheet from current desktop goods.
+ * @param {Array<object>} products
+ * @returns {Promise<number>} count of successfully synced items
+ */
+export async function syncAllProductsToGoogleSheets(products) {
+  if (!Array.isArray(products) || products.length === 0) return 0;
+  let count = 0;
+  for (const item of products) {
+    const ok = await saveProductToGoogleSheets(item);
+    if (ok) count++;
+  }
+  return count;
+}

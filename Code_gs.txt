@@ -19,6 +19,13 @@ function doGet(e) {
 
       return getUsersOutput();
     }
+
+    // -------------------------------------------------------------
+    // Branch: Get All Active Products / Goods via GET (PUBLIC)
+    // -------------------------------------------------------------
+    if (action === "getproducts" || action === "getgoods") {
+      return getProductsOutput();
+    }
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -300,7 +307,88 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 6: Public Property Lead Submission
+    // Branch 6: Get Products / Goods via POST (Fallback)
+    // -------------------------------------------------------------
+    if (action === "getproducts" || action === "getgoods") {
+      return getProductsOutput();
+    }
+
+    // -------------------------------------------------------------
+    // Branch 7: Save / Add / Update Product Listing (PUBLIC / Sellers)
+    // -------------------------------------------------------------
+    if (action === "saveproduct" || action === "addproduct" || action === "updateproduct") {
+      var prodSheet = getProductsSheet();
+      var prod = data.product || data;
+      var prodId = String(prod.id || ("g-" + Date.now())).trim();
+      var lastRow = prodSheet.getLastRow();
+      var existingRowIndex = -1;
+
+      if (lastRow > 1) {
+        var ids = prodSheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (var p = 0; p < ids.length; p++) {
+          if (String(ids[p][0]).trim() === prodId) {
+            existingRowIndex = p + 2;
+            break;
+          }
+        }
+      }
+
+      var rowData = [
+        new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        prodId,
+        prod.title || "",
+        prod.category || "tools",
+        prod.price || 0,
+        prod.originalPrice || 0,
+        prod.condition || "Like New",
+        prod.location || "",
+        prod.sellerName || "Verified Seller",
+        prod.sellerPhone || prod.contactPhone || "",
+        prod.sellerRole || "General Seller",
+        JSON.stringify(prod.images || []),
+        prod.image || (Array.isArray(prod.images) && prod.images[0]) || "",
+        prod.description || "",
+        prod.createdAt || Date.now(),
+        prod.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000),
+        JSON.stringify(prod.specifications || [])
+      ];
+
+      if (existingRowIndex > 0) {
+        prodSheet.getRange(existingRowIndex, 1, 1, rowData.length).setValues([rowData]);
+      } else {
+        prodSheet.appendRow(rowData);
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({ success: true, id: prodId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // -------------------------------------------------------------
+    // Branch 8: Delete Product Listing by ID
+    // -------------------------------------------------------------
+    if (action === "deleteproduct" || action === "deletegoods") {
+      var prodSheet = getProductsSheet();
+      var targetId = String(data.id || data.productId || "").trim();
+      var lastRow = prodSheet.getLastRow();
+      var deletedItem = false;
+
+      if (lastRow > 1 && targetId) {
+        var ids = prodSheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (var d = 0; d < ids.length; d++) {
+          if (String(ids[d][0]).trim() === targetId) {
+            prodSheet.deleteRow(d + 2);
+            deletedItem = true;
+            break;
+          }
+        }
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({ success: true, deleted: deletedItem, id: targetId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // -------------------------------------------------------------
+    // Branch 9: Public Property Lead Submission
     // -------------------------------------------------------------
     var leadsSheet = ss.getSheetByName("Leads") || ss.getSheets()[0];
     leadsSheet.appendRow([
@@ -403,5 +491,91 @@ function getUsersOutput() {
   }
 
   return ContentService.createTextOutput(JSON.stringify({ success: true, users: usersList }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// -------------------------------------------------------------
+// Helper: Find or Create "Products" Tab
+// -------------------------------------------------------------
+function getProductsSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    var name = sheets[i].getName().trim().toLowerCase();
+    if (name === "products" || name === "goods") {
+      return sheets[i];
+    }
+  }
+  var newSheet = ss.insertSheet("Products");
+  newSheet.appendRow([
+    "Timestamp", "ID", "Title", "Category", "Price", "Original Price", 
+    "Condition", "Location", "Seller Name", "Seller Phone", "Seller Role", 
+    "Images JSON", "Primary Image", "Description", "Created At", "Expires At", "Specifications JSON"
+  ]);
+  return newSheet;
+}
+
+// -------------------------------------------------------------
+// Helper: Output all active products cleanly
+// -------------------------------------------------------------
+function getProductsOutput() {
+  var sheet = getProductsSheet();
+  var lastRow = sheet.getLastRow();
+  var productsList = [];
+  var now = Date.now();
+
+  if (lastRow > 1) {
+    var data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+
+    for (var i = 0; i < data.length; i++) {
+      var row = data[i];
+      var id = String(row[1] || "").trim();
+      if (!id) continue;
+
+      var expiresAt = row[15] ? Number(row[15]) : (now + 30 * 24 * 60 * 60 * 1000);
+      // Skip if expired > 30 days
+      if (expiresAt && expiresAt <= now) {
+        continue;
+      }
+
+      var images = [];
+      try {
+        images = row[11] ? JSON.parse(row[11]) : [];
+      } catch (_) {
+        if (row[12]) images = [row[12]];
+      }
+      if (!Array.isArray(images) || images.length === 0) {
+        if (row[12]) images = [row[12]];
+      }
+
+      var specs = [];
+      try {
+        specs = row[16] ? JSON.parse(row[16]) : [];
+      } catch (_) {}
+
+      var p = {
+        id: id,
+        title: String(row[2] || ""),
+        category: String(row[3] || "tools"),
+        price: Number(row[4] || 0),
+        originalPrice: Number(row[5] || 0),
+        condition: String(row[6] || "Like New"),
+        location: String(row[7] || ""),
+        sellerName: String(row[8] || "Verified Seller"),
+        sellerPhone: String(row[9] || ""),
+        sellerRole: String(row[10] || "General Seller"),
+        images: images,
+        image: row[12] || (images[0] || ""),
+        description: String(row[13] || ""),
+        createdAt: row[14] ? Number(row[14]) : now,
+        expiresAt: expiresAt,
+        specifications: specs
+      };
+
+      productsList.push(p);
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ success: true, products: productsList }))
     .setMimeType(ContentService.MimeType.JSON);
 }

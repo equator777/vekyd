@@ -29,7 +29,14 @@ import { trackVisitor } from './utils/visitorTracker';
 import { INITIAL_GOODS, INITIAL_TRADESMEN, INITIAL_USERS, INITIAL_ADS, TRADE_CATEGORIES } from './data/initialData';
 import initialJsonData from './data/initialData.json';
 import { triggerAutoGitHubSync } from './utils/githubSync';
-import { deleteUserFromGoogleSheets, fetchUsersFromGoogleSheets } from './utils/googleSheetSync';
+import { 
+  deleteUserFromGoogleSheets, 
+  fetchUsersFromGoogleSheets,
+  fetchProductsFromGoogleSheets,
+  saveProductToGoogleSheets,
+  deleteProductFromGoogleSheets,
+  syncAllProductsToGoogleSheets
+} from './utils/googleSheetSync';
 import { isProductExpired, filterActiveGoods } from './utils/productUtils';
 import { deleteProductCloudinaryImages } from './utils/cloudinary';
 import { Sparkles } from 'lucide-react';
@@ -195,6 +202,34 @@ export default function App() {
     }
   }, [users]);
   useEffect(() => { localStorage.setItem('tc_goods_v3', JSON.stringify(goods)); }, [goods]);
+  
+  // Real-Time Universal Sync with Google Sheets Products (Runs automatically on Mobile & Desktop)
+  useEffect(() => {
+    let isMounted = true;
+    const syncLiveGoodsFromSheets = async () => {
+      try {
+        const liveProducts = await fetchProductsFromGoogleSheets();
+        if (isMounted && liveProducts && liveProducts.length > 0) {
+          console.log(`[Google Sheet Sync] Successfully received ${liveProducts.length} live products from Google Sheets.`);
+          setGoods(prev => {
+            const map = new Map();
+            // Seed with existing local/bundled goods
+            prev.forEach(item => { if (item.id) map.set(item.id, item); });
+            // Merge/overwrite with live items from Google Sheets
+            liveProducts.forEach(item => { if (item.id) map.set(item.id, item); });
+            const merged = Array.from(map.values()).filter(i => !isProductExpired(i));
+            localStorage.setItem('tc_goods_v3', JSON.stringify(merged));
+            return sanitizeCurrency(merged);
+          });
+        }
+      } catch (err) {
+        console.warn('[Google Sheet Sync] Live products query notice:', err);
+      }
+    };
+
+    syncLiveGoodsFromSheets();
+    return () => { isMounted = false; };
+  }, []);
   useEffect(() => { localStorage.setItem('tc_tradesmen_v3', JSON.stringify(tradesmen)); }, [tradesmen]);
   useEffect(() => { localStorage.setItem('tc_ads_v3', JSON.stringify(ads)); }, [ads]);
   useEffect(() => { localStorage.setItem('tc_favorites_v3', JSON.stringify(favorites)); }, [favorites]);
@@ -425,6 +460,7 @@ export default function App() {
     const updatedGoods = [newItem, ...goods];
     setGoods(updatedGoods);
     showToast(`✓ Published listing "${newItem.title}" (Valid for 30 Days)!`);
+    saveProductToGoogleSheets(newItem);
     syncLiveToGitHub(users, updatedGoods, tradesmen, ads, tradeCategories, `marketplace: new product listing "${newItem.title}"`);
   };
 
@@ -435,6 +471,8 @@ export default function App() {
     setFavorites(prev => prev.filter(id => !goodsId || id !== goodsId));
     setCartItems(prev => prev.filter(item => !goodsId || item.id !== goodsId));
     showToast('Product listing removed and cloud storage freed');
+
+    deleteProductFromGoogleSheets(goodsId);
 
     if (targetItem) {
       await deleteProductCloudinaryImages(targetItem);
@@ -458,6 +496,10 @@ export default function App() {
     setCartItems(prev => prev.filter(item => !expiredIds.has(item.id)));
     localStorage.setItem('tc_goods_v3', JSON.stringify(activeOnly));
 
+    for (const exp of expired) {
+      deleteProductFromGoogleSheets(exp.id);
+    }
+
     let imagesPurged = 0;
     for (const item of expired) {
       const count = await deleteProductCloudinaryImages(item);
@@ -473,20 +515,24 @@ export default function App() {
     const updatedGoods = goods.map(g => g.id === updatedItem.id ? updatedItem : g);
     setGoods(updatedGoods);
     showToast(`✓ Updated listing "${updatedItem.title}"!`);
+    saveProductToGoogleSheets(updatedItem);
     syncLiveToGitHub(users, updatedGoods, tradesmen, ads, tradeCategories, `marketplace: update item "${updatedItem.title}"`);
   };
 
   const handleRenewGoodsExpiry = (goodsId) => {
+    let target = null;
     const updatedGoods = goods.map(g => {
       if (g.id === goodsId) {
-        return {
+        target = {
           ...g,
           expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
         };
+        return target;
       }
       return g;
     });
     setGoods(updatedGoods);
+    if (target) saveProductToGoogleSheets(target);
     showToast('✓ Renewed 30-day listing validity!');
     syncLiveToGitHub(users, updatedGoods, tradesmen, ads, tradeCategories, `marketplace: renew 30-day expiry for ${goodsId}`);
   };

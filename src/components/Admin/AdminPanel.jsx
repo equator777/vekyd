@@ -31,6 +31,7 @@ import {
   HardDrive
 } from 'lucide-react';
 import { commitDataToGitHub } from '../../utils/githubSync';
+import { syncAllProductsToGoogleSheets } from '../../utils/googleSheetSync';
 import { GOODS_CATEGORIES } from '../../data/initialData';
 import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AD_FALLBACK } from '../../utils/imageUtils';
@@ -69,6 +70,22 @@ export default function AdminPanel({
 
   const [isDeploying, setIsDeploying] = useState(false);
   const [deployStatus, setDeployStatus] = useState(null);
+  const [isSyncingSheets, setIsSyncingSheets] = useState(false);
+  const [sheetsSyncMsg, setSheetsSyncMsg] = useState(null);
+
+  const handleSyncGoodsToSheets = async () => {
+    setIsSyncingSheets(true);
+    setSheetsSyncMsg({ type: 'info', message: 'Connecting to Google Sheets and uploading all active product listings...' });
+    try {
+      const count = await syncAllProductsToGoogleSheets(goods);
+      setSheetsSyncMsg({ type: 'success', message: `✓ Successfully synced ${count} products to Google Sheets! All mobile & desktop devices will load them immediately.` });
+    } catch (err) {
+      setSheetsSyncMsg({ type: 'error', message: `Google Sheets sync error: ${err.message}` });
+    } finally {
+      setIsSyncingSheets(false);
+      setTimeout(() => setSheetsSyncMsg(null), 6000);
+    }
+  };
 
   // Sync repository configuration and auto push settings to localStorage
   useEffect(() => {
@@ -541,15 +558,40 @@ export default function AdminPanel({
                 </div>
               )}
 
+              {/* Google Sheets Sync Status */}
+              {sheetsSyncMsg && (
+                <div className={`p-4 rounded-xl text-xs font-bold mb-4 border flex items-center gap-2 ${
+                  sheetsSyncMsg.type === 'success' 
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' 
+                    : sheetsSyncMsg.type === 'error'
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                }`}>
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{sheetsSyncMsg.message}</span>
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
-                <button
-                  onClick={handleDownloadJSON}
-                  className="btn btn-secondary text-xs font-bold py-2.5 px-4 flex items-center gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Backup JSON File</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={handleDownloadJSON}
+                    className="btn btn-secondary text-xs font-bold py-2.5 px-4 flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Backup JSON File</span>
+                  </button>
+
+                  <button
+                    onClick={handleSyncGoodsToSheets}
+                    disabled={isSyncingSheets}
+                    className="btn bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-2.5 px-4 flex items-center gap-2 border border-indigo-400/30 shadow-lg shadow-indigo-600/30"
+                  >
+                    <HardDrive className="w-4 h-4 text-cyan-300" />
+                    <span>{isSyncingSheets ? 'Syncing to Google Sheets...' : 'Sync Products to Google Sheets'}</span>
+                  </button>
+                </div>
 
                 <button
                   onClick={handleDeployToGitHub}
