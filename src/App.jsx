@@ -53,17 +53,16 @@ function checkAndPurgeStaleCacheOnDeploy() {
   const lastSyncedAt = localStorage.getItem('vekyd_data_synced_at') || '';
 
   if (BUNDLED_UPDATED_AT && BUNDLED_UPDATED_AT !== lastSyncedAt) {
-    const keysToRemove = [
+    // Only purge legacy v1/v2 deprecated cache keys. NEVER wipe v3 user data!
+    const legacyKeysToRemove = [
       'tc_users', 'tc_goods', 'tc_tradesmen', 'tc_ads',
-      'tc_users_v2', 'tc_goods_v2', 'tc_tradesmen_v2', 'tc_ads_v2',
-      'tc_users_v3', 'tc_goods_v3', 'tc_tradesmen_v3', 'tc_ads_v3',
-      'tc_trade_categories_v2',
+      'tc_users_v2', 'tc_goods_v2', 'tc_tradesmen_v2', 'tc_ads_v2'
     ];
-    keysToRemove.forEach(key => localStorage.removeItem(key));
+    legacyKeysToRemove.forEach(key => localStorage.removeItem(key));
 
     localStorage.setItem('vekyd_data_synced_at', BUNDLED_UPDATED_AT);
 
-    console.log(`[Vekyd] Cache refreshed — deployed data updated at ${BUNDLED_UPDATED_AT}`);
+    console.log(`[Vekyd] Cache updated — deployed data updated at ${BUNDLED_UPDATED_AT}`);
     return true;
   }
 
@@ -111,18 +110,19 @@ export default function App() {
   });
 
   const [goods, setGoods] = useState(() => {
-    let rawGoods = INITIAL_GOODS;
-    if (!CACHES_WERE_PURGED) {
-      const saved = localStorage.getItem('tc_goods_v3');
-      if (saved) {
-        try {
-          rawGoods = JSON.parse(saved);
-        } catch (_) {
-          rawGoods = INITIAL_GOODS;
-        }
-      }
+    let savedGoods = [];
+    const saved = localStorage.getItem('tc_goods_v3');
+    if (saved) {
+      try {
+        savedGoods = JSON.parse(saved);
+      } catch (_) {}
     }
-    return sanitizeCurrency(filterActiveGoods(rawGoods));
+    const map = new Map();
+    INITIAL_GOODS.forEach(item => { if (item && item.id) map.set(item.id, item); });
+    if (Array.isArray(savedGoods)) {
+      savedGoods.forEach(item => { if (item && item.id) map.set(item.id, item); });
+    }
+    return sanitizeCurrency(filterActiveGoods(Array.from(map.values())));
   });
 
   const [tradesmen, setTradesmen] = useState(() => {
