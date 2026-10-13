@@ -11,15 +11,24 @@ import {
   MessageSquare, 
   CheckCircle2, 
   Award,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
 
 export default function TradeDetailModal({
   tradesman,
+  currentUser,
   onClose,
-  onRequestQuote
+  onRequestQuote,
+  onDeleteTradesman
 }) {
   if (!tradesman) return null;
+
+  const canDelete = currentUser && (
+    currentUser.userType === 'admin' ||
+    (currentUser.email && tradesman.email && currentUser.email.toLowerCase() === tradesman.email.toLowerCase()) ||
+    (currentUser.phone && tradesman.phone && currentUser.phone === tradesman.phone)
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
@@ -133,21 +142,38 @@ export default function TradeDetailModal({
         )}
 
         {/* Action button */}
-        <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
-          <button onClick={onClose} className="btn btn-secondary text-xs font-bold">
-            Close Profile
-          </button>
-          
-          <button
-            onClick={() => {
-              onClose();
-              onRequestQuote(tradesman);
-            }}
-            className="btn btn-emerald px-6 py-2.5 text-xs font-bold shadow-lg shadow-emerald-500/20"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Request Job Quote Now</span>
-          </button>
+        <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+          {canDelete && onDeleteTradesman ? (
+            <button
+              onClick={() => {
+                if (window.confirm(`Are you sure you want to delete the profile for "${tradesman.name}"? This will remove it from all devices and Google Sheets.`)) {
+                  onDeleteTradesman(tradesman.id);
+                  onClose();
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600/20 text-rose-300 hover:bg-rose-600 hover:text-white border border-rose-500/30 flex items-center gap-1.5 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete Profile</span>
+            </button>
+          ) : <div />}
+
+          <div className="flex items-center gap-3">
+            <button onClick={onClose} className="btn btn-secondary text-xs font-bold">
+              Close Profile
+            </button>
+            
+            <button
+              onClick={() => {
+                onClose();
+                onRequestQuote(tradesman);
+              }}
+              className="btn btn-emerald px-6 py-2.5 text-xs font-bold shadow-lg shadow-emerald-500/20"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>Request Job Quote Now</span>
+            </button>
+          </div>
         </div>
 
       </div>

@@ -28,7 +28,8 @@ import {
   TrendingUp,
   Tag,
   Key,
-  HardDrive
+  HardDrive,
+  Wrench
 } from 'lucide-react';
 import { commitDataToGitHub } from '../../utils/githubSync';
 import { syncAllProductsToGoogleSheets } from '../../utils/googleSheetSync';
@@ -52,13 +53,16 @@ export default function AdminPanel({
   onDeleteGoods,
   onRenewGoodsExpiry,
   onPurgeExpiredGoods,
+  tradesmen = [],
+  onDeleteTradesman,
   ads,
   onAddAd,
   onDeleteAd,
   visitorLogs = []
 }) {
-  const [activeTab, setActiveTab] = useState('users'); // 'users' | 'listings' | 'ads' | 'analytics' | 'github'
+  const [activeTab, setActiveTab] = useState('users'); // 'users' | 'listings' | 'trades' | 'ads' | 'analytics' | 'github'
   const [userSearch, setUserSearch] = useState('');
+  const [tradeSearch, setTradeSearch] = useState('');
   
   const [ghOwner, setGhOwner] = useState(() => {
     const savedOwner = localStorage.getItem('vekyd_gh_owner');
@@ -420,6 +424,18 @@ export default function AdminPanel({
           >
             <ShoppingBag className="w-4 h-4" />
             <span>Listings &amp; 30d Timers ({goods.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('trades')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+              activeTab === 'trades'
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'bg-white/5 text-gray-400 hover:text-white'
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            <span>Trades &amp; Skills ({tradesmen.length})</span>
           </button>
 
           <button
@@ -1254,6 +1270,115 @@ export default function AdminPanel({
               ))}
             </div>
 
+          </div>
+        )}
+
+        {/* TAB: TRADE SPECIALISTS & SKILLS MANAGEMENT */}
+        {activeTab === 'trades' && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="p-5 rounded-2xl bg-slate-950 border border-purple-500/30">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                    <Wrench className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-white">Trade Specialists, Skills &amp; Craftsmen ({tradesmen.length})</h3>
+                    <p className="text-xs text-gray-400">Manage registered technicians, craftsmen, and skills directory listings across Google Sheets &amp; all devices</p>
+                  </div>
+                </div>
+
+                <div className="w-full sm:w-72 relative">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    placeholder="Search by name, trade or skill..."
+                    value={tradeSearch}
+                    onChange={(e) => setTradeSearch(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-purple-400"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Tradesmen Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {tradesmen
+                .filter(pro => {
+                  if (!tradeSearch.trim()) return true;
+                  const q = tradeSearch.toLowerCase();
+                  return (
+                    pro.name?.toLowerCase().includes(q) ||
+                    pro.tradeCategory?.toLowerCase().includes(q) ||
+                    pro.title?.toLowerCase().includes(q) ||
+                    pro.location?.toLowerCase().includes(q) ||
+                    (pro.skills && pro.skills.some(s => s.toLowerCase().includes(q)))
+                  );
+                })
+                .map(pro => (
+                  <div key={pro.id} className="p-4 rounded-2xl bg-slate-950 border border-white/10 hover:border-purple-500/30 transition-all flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start gap-3 mb-3">
+                        <img
+                          src={pro.avatar}
+                          alt={pro.name}
+                          onError={(e) => handleImageError(e, DEFAULT_AVATAR_FALLBACK)}
+                          className="w-12 h-12 rounded-xl object-cover border border-purple-400/40"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <h4 className="text-sm font-bold text-white truncate">{pro.name}</h4>
+                          <span className="inline-block text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">
+                            {pro.tradeCategory}
+                          </span>
+                          <p className="text-xs text-gray-400 truncate">{pro.title}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-gray-300 mb-2 py-1.5 px-2.5 rounded-lg bg-white/5">
+                        <span className="font-bold text-white">₹{pro.hourlyRate}/hr</span>
+                        <span className="text-amber-400 font-semibold">★ {pro.rating} ({pro.reviewCount} reviews)</span>
+                      </div>
+
+                      <div className="text-[11px] text-gray-400 space-y-1 mb-3">
+                        {pro.phone && <div>📞 {pro.phone}</div>}
+                        {pro.email && <div className="truncate">✉️ {pro.email}</div>}
+                        {pro.location && <div>📍 {pro.location}</div>}
+                      </div>
+
+                      {pro.skills && pro.skills.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mb-3">
+                          {pro.skills.slice(0, 3).map((s, idx) => (
+                            <span key={idx} className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-gray-300 border border-white/5">
+                              {s}
+                            </span>
+                          ))}
+                          {pro.skills.length > 3 && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300 font-bold">
+                              +{pro.skills.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-white/10 flex justify-end">
+                      {onDeleteTradesman && (
+                        <button
+                          onClick={() => {
+                            if (window.confirm(`Are you sure you want to delete "${pro.name}" (${pro.tradeCategory})? This will remove the listing across all devices and Google Sheets.`)) {
+                              onDeleteTradesman(pro.id);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white text-xs font-bold transition-colors flex items-center gap-1.5 border border-rose-500/30"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete Profile</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+            </div>
           </div>
         )}
 

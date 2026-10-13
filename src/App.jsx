@@ -38,6 +38,7 @@ import {
   syncAllProductsToGoogleSheets,
   fetchTradesmenFromGoogleSheets,
   saveTradesmanToGoogleSheets,
+  deleteTradesmanFromGoogleSheets,
   syncAllTradesmenToGoogleSheets
 } from './utils/googleSheetSync';
 import { isProductExpired, filterActiveGoods } from './utils/productUtils';
@@ -222,18 +223,11 @@ export default function App() {
     const syncLiveGoodsFromSheets = async () => {
       try {
         const liveProducts = await fetchProductsFromGoogleSheets();
-        if (isMounted && liveProducts && liveProducts.length > 0) {
+        if (isMounted && Array.isArray(liveProducts)) {
           console.log(`[Google Sheet Sync] Successfully received ${liveProducts.length} live products from Google Sheets.`);
-          setGoods(prev => {
-            const map = new Map();
-            // Seed with existing local/bundled goods
-            prev.forEach(item => { if (item.id) map.set(item.id, item); });
-            // Merge/overwrite with live items from Google Sheets
-            liveProducts.forEach(item => { if (item.id) map.set(item.id, item); });
-            const merged = Array.from(map.values()).filter(i => !isProductExpired(i));
-            localStorage.setItem('tc_goods_v3', JSON.stringify(merged));
-            return sanitizeCurrency(merged);
-          });
+          const activeLive = liveProducts.filter(i => !isProductExpired(i));
+          setGoods(sanitizeCurrency(activeLive));
+          localStorage.setItem('tc_goods_v3', JSON.stringify(activeLive));
         }
       } catch (err) {
         console.warn('[Google Sheet Sync] Live products query notice:', err);
@@ -250,15 +244,17 @@ export default function App() {
     const syncLiveTradesmenFromSheets = async () => {
       try {
         const liveTradesmen = await fetchTradesmenFromGoogleSheets();
-        if (isMounted && liveTradesmen && liveTradesmen.length > 0) {
+        if (isMounted && Array.isArray(liveTradesmen)) {
           console.log(`[Google Sheet Sync] Successfully received ${liveTradesmen.length} live trade specialists from Google Sheets.`);
-          setTradesmen(prev => {
-            const map = new Map();
-            prev.forEach(item => { if (item.id) map.set(item.id, item); });
-            liveTradesmen.forEach(item => { if (item.id) map.set(item.id, item); });
-            const merged = Array.from(map.values());
-            localStorage.setItem('tc_tradesmen_v3', JSON.stringify(merged));
-            return sanitizeCurrency(merged);
+          setTradesmen(() => {
+            const sheetIds = new Set(liveTradesmen.map(t => t.id));
+            const merged = [
+              ...liveTradesmen,
+              ...INITIAL_TRADESMEN.filter(t => !sheetIds.has(t.id) && !t.id.startsWith('t-custom'))
+            ];
+            const unique = Array.from(new Map(merged.map(item => [item.id, item])).values());
+            localStorage.setItem('tc_tradesmen_v3', JSON.stringify(unique));
+            return sanitizeCurrency(unique);
           });
         }
       } catch (err) {
@@ -730,6 +726,17 @@ export default function App() {
     syncLiveToGitHub(users, goods, updatedTradesmen, ads, updatedCategories, `tradesmen: register craftsman profile "${newPro.name}" (${catName})`);
   };
 
+  const handleDeleteTradesman = (tradesmanId) => {
+    const target = tradesmen.find(t => t.id === tradesmanId);
+    const updatedTradesmen = tradesmen.filter(t => t.id !== tradesmanId);
+    setTradesmen(updatedTradesmen);
+    localStorage.setItem('tc_tradesmen_v3', JSON.stringify(updatedTradesmen));
+    showToast(`✓ Removed ${target?.name || 'Trade Specialist'} from site & Google Sheets`);
+
+    deleteTradesmanFromGoogleSheets(tradesmanId);
+    syncLiveToGitHub(users, goods, updatedTradesmen, ads, tradeCategories, `tradesmen: delete profile ${tradesmanId}`);
+  };
+
   const handleAddAd = (newAd) => {
     const updatedAds = [newAd, ...ads];
     setAds(updatedAds);
@@ -884,8 +891,10 @@ export default function App() {
 
       <TradeDetailModal
         tradesman={selectedTradesmanForDetail}
+        currentUser={user}
         onClose={() => setSelectedTradesmanForDetail(null)}
         onRequestQuote={(pro) => setTradesmanForQuote(pro)}
+        onDeleteTradesman={handleDeleteTradesman}
       />
 
       <QuoteModal
@@ -947,6 +956,8 @@ export default function App() {
         onDeleteGoods={handleDeleteGoods}
         onRenewGoodsExpiry={handleRenewGoodsExpiry}
         onPurgeExpiredGoods={handlePurgeExpiredGoods}
+        tradesmen={tradesmen}
+        onDeleteTradesman={handleDeleteTradesman}
         ads={ads}
         onAddAd={handleAddAd}
         onDeleteAd={handleDeleteAd}

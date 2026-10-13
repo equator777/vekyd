@@ -253,3 +253,27 @@ export async function syncAllTradesmenToGoogleSheets(tradesmenList) {
   }
   return count;
 }
+
+/**
+ * Deletes a trade specialist profile from Google Sheets by ID.
+ * @param {string} tradesmanId
+ * @returns {Promise<boolean>}
+ */
+export async function deleteTradesmanFromGoogleSheets(tradesmanId) {
+  if (!tradesmanId) return false;
+  try {
+    const response = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'deletetradesman',
+        id: tradesmanId
+      })
+    });
+    const result = await response.json();
+    return result?.success ?? true;
+  } catch (err) {
+    console.warn('[Google Sheet Sync] Failed to delete tradesman from Google Sheet:', err);
+    return false;
+  }
+}

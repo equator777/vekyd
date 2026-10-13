@@ -453,7 +453,31 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 11: Public Property Lead Submission
+    // Branch 11: Delete Trade Specialist / Service by ID
+    // -------------------------------------------------------------
+    if (action === "deletetradesman" || action === "deleteservice" || action === "deletetrade") {
+      var tradeSheet = getTradesmenSheet();
+      var targetId = String(data.id || data.tradesmanId || "").trim();
+      var lastRow = tradeSheet.getLastRow();
+      var deletedTrade = false;
+
+      if (lastRow > 1 && targetId) {
+        var ids = tradeSheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (var d = 0; d < ids.length; d++) {
+          if (String(ids[d][0]).trim() === targetId) {
+            tradeSheet.deleteRow(d + 2);
+            deletedTrade = true;
+            break;
+          }
+        }
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({ success: true, deleted: deletedTrade, id: targetId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // -------------------------------------------------------------
+    // Branch 12: Public Property Lead Submission
     // -------------------------------------------------------------
     var leadsSheet = ss.getSheetByName("Leads") || ss.getSheets()[0];
     leadsSheet.appendRow([
