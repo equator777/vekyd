@@ -169,8 +169,10 @@ export default function AdminPanel({
       const fullSiteData = {
         updatedAt: new Date().toISOString(),
         GOODS_CATEGORIES,
+        TRADE_CATEGORIES: tradeCategories,
         users,
         goods,
+        tradesmen,
         ads
       };
 
@@ -202,8 +204,10 @@ export default function AdminPanel({
     const fullSiteData = {
       updatedAt: new Date().toISOString(),
       GOODS_CATEGORIES,
+      TRADE_CATEGORIES: tradeCategories,
       users,
       goods,
+      tradesmen,
       ads
     };
     const blob = new Blob([JSON.stringify(fullSiteData, null, 2)], { type: 'application/json' });
