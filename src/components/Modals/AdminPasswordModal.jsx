@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, Lock, ShieldCheck, AlertCircle, KeyRound, Mail } from 'lucide-react';
 import {
-  ADMIN_GOOGLE_EMAIL,
+  ADMIN_GOOGLE_EMAILS,
+  isAllowedAdminEmail,
   getGoogleClientId,
   openGoogleSignInPage
 } from '../../utils/googleAdminAuth';
@@ -32,7 +33,7 @@ function GoogleLogoIcon() {
 }
 
 export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, initialError = '' }) {
-  const [adminEmail, setAdminEmail] = useState(ADMIN_GOOGLE_EMAIL);
+  const [adminEmail, setAdminEmail] = useState('relentless.edge777@gmail.com');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState(initialError);
   const [loading, setLoading] = useState(false);
@@ -49,8 +50,8 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
   const handleGoogleLogin = () => {
     setErrorMsg('');
     const normalizedEmail = adminEmail.trim().toLowerCase();
-    if (normalizedEmail !== ADMIN_GOOGLE_EMAIL.toLowerCase()) {
-      setErrorMsg(`Only the authorized admin Google account (${ADMIN_GOOGLE_EMAIL}) can sign in.`);
+    if (!isAllowedAdminEmail(normalizedEmail)) {
+      setErrorMsg(`Only authorized admin accounts (${ADMIN_GOOGLE_EMAILS.join(' or ')}) can sign in.`);
       return;
     }
 
@@ -151,10 +152,29 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
                   setAdminEmail(e.target.value);
                   setErrorMsg('');
                 }}
-                placeholder={ADMIN_GOOGLE_EMAIL}
+                placeholder="relentless.edge777@gmail.com"
                 disabled={loading}
                 className="input-field pl-9 text-xs font-semibold text-amber-200 border-amber-500/30"
               />
+            </div>
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {ADMIN_GOOGLE_EMAILS.map((emailOpt) => (
+                <button
+                  key={emailOpt}
+                  type="button"
+                  onClick={() => {
+                    setAdminEmail(emailOpt);
+                    setErrorMsg('');
+                  }}
+                  className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
+                    adminEmail.trim().toLowerCase() === emailOpt
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold'
+                      : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {emailOpt}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -169,7 +189,7 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
           </button>
 
           <p className="text-[11px] text-center text-gray-400">
-            Opens Google Sign-In for <strong className="text-amber-300">{ADMIN_GOOGLE_EMAIL}</strong>.
+            Opens Google Sign-In for <strong className="text-amber-300">{adminEmail.trim() || ADMIN_GOOGLE_EMAILS[0]}</strong>.
           </p>
         </div>
 

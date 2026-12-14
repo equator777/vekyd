@@ -38,7 +38,7 @@ import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AD_FALLBACK } from '../../utils/imageUtils';
 import { isProductExpired, getProductDaysLeft } from '../../utils/productUtils';
 import { getStoredCloudinaryCredentials, saveStoredCloudinaryCredentials } from '../../utils/cloudinary';
-import { getGoogleClientId, saveGoogleClientId, ADMIN_GOOGLE_EMAIL } from '../../utils/googleAdminAuth';
+import { getGoogleClientId, saveGoogleClientId, ADMIN_GOOGLE_EMAILS } from '../../utils/googleAdminAuth';
 
 export default function AdminPanel({
   isOpen,
@@ -640,7 +640,7 @@ export default function AdminPanel({
             <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-2">
               <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                <span>Admin Google Sign-In Configuration ({ADMIN_GOOGLE_EMAIL})</span>
+                <span>Admin Google Sign-In Configuration ({ADMIN_GOOGLE_EMAILS.join(', ')})</span>
               </h4>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -655,7 +655,7 @@ export default function AdminPanel({
                 />
               </div>
               <p className="text-[10px] text-gray-400">
-                Used by Admin Google Sign-In ({ADMIN_GOOGLE_EMAIL}). Can also be set via <code className="text-cyan-300">VITE_GOOGLE_CLIENT_ID</code> in Netlify environment variables.
+                Used by Admin Google Sign-In ({ADMIN_GOOGLE_EMAILS.join(', ')}). Can also be set via <code className="text-cyan-300">VITE_GOOGLE_CLIENT_ID</code> in Netlify environment variables.
               </p>
             </div>
 

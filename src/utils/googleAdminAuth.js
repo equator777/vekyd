@@ -5,10 +5,16 @@
  */
 
 export const ADMIN_GOOGLE_EMAIL = 'vekyd.one@gmail.com';
+export const ADMIN_GOOGLE_EMAILS = ['vekyd.one@gmail.com', 'relentless.edge777@gmail.com'];
 const DEFAULT_GOOGLE_CLIENT_ID = '980688365392-lpvr2ubbamjrgmhokd9qitda6ll8mvql.apps.googleusercontent.com';
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'vekyd_google_client_id';
 const GOOGLE_OAUTH_STATE_KEY = 'vekyd_google_oauth_state';
 const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
+
+export function isAllowedAdminEmail(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  return ADMIN_GOOGLE_EMAILS.includes(normalized);
+}
 
 export function getGoogleClientId() {
   const envId = (import.meta.env?.VITE_GOOGLE_CLIENT_ID || '').trim();
@@ -50,8 +56,8 @@ async function verifyAccessTokenForAdmin(accessToken) {
     throw new Error('Your Google account email is not verified.');
   }
 
-  if (signedEmail !== ADMIN_GOOGLE_EMAIL.toLowerCase()) {
-    throw new Error(`Access denied: Signed in as ${signedEmail}. Only ${ADMIN_GOOGLE_EMAIL} is authorized for Admin access.`);
+  if (!isAllowedAdminEmail(signedEmail)) {
+    throw new Error(`Access denied: Signed in as ${signedEmail}. Only authorized admin accounts (${ADMIN_GOOGLE_EMAILS.join(', ')}) can access Admin.`);
   }
 
   let adminKey = '';

@@ -90,18 +90,19 @@ function doPost(e) {
     // -------------------------------------------------------------
     if (action === "verifyadmingoogle") {
       var gAccessToken = String(data.accessToken || data.googleAccessToken || "").trim();
-      if (verifyAdminGoogleToken(gAccessToken)) {
+      var verifiedAdminEmail = verifyAdminGoogleToken(gAccessToken);
+      if (verifiedAdminEmail) {
         var scriptProps = PropertiesService.getScriptProperties();
         var adminPwd = String(scriptProps.getProperty("ADMIN_PASSWORD") || "").trim();
         return ContentService.createTextOutput(JSON.stringify({
           success: true,
-          email: "vekyd.one@gmail.com",
+          email: verifiedAdminEmail,
           adminKey: adminPwd
         })).setMimeType(ContentService.MimeType.JSON);
       } else {
         return ContentService.createTextOutput(JSON.stringify({
           success: false,
-          error: "Unauthorized Google account. Only vekyd.one@gmail.com is allowed."
+          error: "Unauthorized Google account."
         })).setMimeType(ContentService.MimeType.JSON);
       }
     }
@@ -543,19 +544,23 @@ function doPost(e) {
 // Helper: Verify Admin via Password OR Authorized Google OAuth Token
 // -------------------------------------------------------------
 function verifyAdminGoogleToken(accessToken) {
-  if (!accessToken) return false;
+  if (!accessToken) return "";
   try {
     var resp = UrlFetchApp.fetch(
       "https://oauth2.googleapis.com/tokeninfo?access_token=" + encodeURIComponent(accessToken),
       { muteHttpExceptions: true }
     );
-    if (resp.getResponseCode() !== 200) return false;
+    if (resp.getResponseCode() !== 200) return "";
     var info = JSON.parse(resp.getContentText());
     var email = String(info.email || "").toLowerCase().trim();
     var verified = String(info.email_verified || "").toLowerCase() === "true" || info.email_verified === true;
-    return verified && email === "vekyd.one@gmail.com";
+    var allowedAdmins = ["vekyd.one@gmail.com", "relentless.edge777@gmail.com"];
+    if (verified && allowedAdmins.indexOf(email) > -1) {
+      return email;
+    }
+    return "";
   } catch (err) {
-    return false;
+    return "";
   }
 }
 
