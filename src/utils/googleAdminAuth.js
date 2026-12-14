@@ -5,6 +5,7 @@
  */
 
 export const ADMIN_GOOGLE_EMAIL = 'vekyd.one@gmail.com';
+const DEFAULT_GOOGLE_CLIENT_ID = '980688365392-lpvr2ubbamjrgmhokd9qitda6ll8mvql.apps.googleusercontent.com';
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'vekyd_google_client_id';
 const GOOGLE_OAUTH_STATE_KEY = 'vekyd_google_oauth_state';
 const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
@@ -13,10 +14,10 @@ export function getGoogleClientId() {
   const envId = (import.meta.env?.VITE_GOOGLE_CLIENT_ID || '').trim();
   if (envId) return envId;
   try {
-    return (localStorage.getItem(GOOGLE_CLIENT_ID_STORAGE_KEY) || '').trim();
-  } catch (_) {
-    return '';
-  }
+    const stored = (localStorage.getItem(GOOGLE_CLIENT_ID_STORAGE_KEY) || '').trim();
+    if (stored) return stored;
+  } catch (_) {}
+  return DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 export function saveGoogleClientId(clientId) {

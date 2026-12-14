@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Lock, ShieldCheck, AlertCircle, KeyRound, Mail, ExternalLink } from 'lucide-react';
+import { X, Lock, ShieldCheck, AlertCircle, KeyRound, Mail } from 'lucide-react';
 import {
   ADMIN_GOOGLE_EMAIL,
   getGoogleClientId,
-  saveGoogleClientId,
   openGoogleSignInPage
 } from '../../utils/googleAdminAuth';
 
@@ -39,9 +38,6 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
   const [loading, setLoading] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
 
-  const [clientIdInput, setClientIdInput] = useState(() => getGoogleClientId());
-  const [showClientIdSetup, setShowClientIdSetup] = useState(false);
-
   useEffect(() => {
     if (initialError) {
       setErrorMsg(initialError);
@@ -50,7 +46,7 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
 
   if (!isOpen) return null;
 
-  const handleGoogleLogin = (overrideClientId = '') => {
+  const handleGoogleLogin = () => {
     setErrorMsg('');
     const normalizedEmail = adminEmail.trim().toLowerCase();
     if (normalizedEmail !== ADMIN_GOOGLE_EMAIL.toLowerCase()) {
@@ -58,36 +54,13 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
       return;
     }
 
-    const activeClientId = (overrideClientId || clientIdInput || getGoogleClientId()).trim();
-    if (!activeClientId) {
-      setShowClientIdSetup(true);
-      setErrorMsg('Google OAuth Web Client ID is not configured yet. Paste it below once to open Google Sign-In.');
-      return;
-    }
-
     setLoading(true);
     try {
-      openGoogleSignInPage(activeClientId, ADMIN_GOOGLE_EMAIL);
+      openGoogleSignInPage(getGoogleClientId(), normalizedEmail);
     } catch (err) {
       setLoading(false);
-      if (err?.message === 'MISSING_GOOGLE_CLIENT_ID') {
-        setShowClientIdSetup(true);
-        setErrorMsg('Please enter your Google OAuth Web Client ID to open Google Sign-In.');
-      } else {
-        setErrorMsg(err?.message || 'Could not open Google Sign-In page.');
-      }
+      setErrorMsg(err?.message || 'Could not open Google Sign-In page.');
     }
-  };
-
-  const handleSaveClientIdAndSignIn = (e) => {
-    e.preventDefault();
-    const cleaned = saveGoogleClientId(clientIdInput);
-    if (!cleaned || !cleaned.includes('.apps.googleusercontent.com')) {
-      setErrorMsg('Please enter a valid Google OAuth Web Client ID (ending in .apps.googleusercontent.com).');
-      return;
-    }
-    setShowClientIdSetup(false);
-    handleGoogleLogin(cleaned);
   };
 
   const handlePasswordSubmit = async (e) => {
@@ -141,11 +114,6 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
     onClose();
   };
 
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://vekyd.netlify.app';
-  const currentRedirectUri = typeof window !== 'undefined'
-    ? `${window.location.origin}${window.location.pathname}`
-    : 'https://vekyd.netlify.app/';
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
       <div className="glass-card w-full max-w-md bg-slate-900 border border-amber-500/40 rounded-3xl p-6 relative shadow-2xl max-h-[92vh] overflow-y-auto">
@@ -192,55 +160,18 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess, in
 
           <button
             type="button"
-            onClick={() => handleGoogleLogin()}
+            onClick={handleGoogleLogin}
             disabled={loading}
             className="w-full py-3 px-4 rounded-xl bg-white hover:bg-gray-100 text-slate-900 font-bold text-xs shadow-lg flex items-center justify-center gap-2.5 transition-all disabled:opacity-50"
           >
             <GoogleLogoIcon />
-            <span>{loading ? 'Redirecting to Google Sign-In...' : 'Continue with Google'}</span>
+            <span>{loading ? 'Opening Google Sign-In...' : 'Continue with Google'}</span>
           </button>
 
           <p className="text-[11px] text-center text-gray-400">
-            Opens the Google Sign-In page for <strong className="text-amber-300">{ADMIN_GOOGLE_EMAIL}</strong>.
+            Opens Google Sign-In for <strong className="text-amber-300">{ADMIN_GOOGLE_EMAIL}</strong>.
           </p>
         </div>
-
-        {/* Inline Google OAuth Client ID Setup (shown only if Client ID isn't configured yet) */}
-        {showClientIdSetup && (
-          <form onSubmit={handleSaveClientIdAndSignIn} className="mt-4 p-3.5 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-2.5 animate-fade-in">
-            <div className="text-[11px] text-cyan-200 leading-relaxed space-y-1">
-              <div className="flex items-center justify-between">
-                <p className="font-bold text-white">One-Time Google Sign-In Setup</p>
-                <a
-                  href="https://console.cloud.google.com/apis/credentials"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-cyan-400 hover:underline inline-flex items-center gap-1 text-[10px]"
-                >
-                  <span>Google Cloud Console</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-              <p className="text-gray-400">
-                Google requires a Web Client ID with Authorized JS origin <code className="text-cyan-300">{currentOrigin}</code> and Redirect URI <code className="text-cyan-300">{currentRedirectUri}</code> (or set <code className="text-cyan-300">VITE_GOOGLE_CLIENT_ID</code> in Netlify).
-              </p>
-            </div>
-            <input
-              type="text"
-              placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
-              value={clientIdInput}
-              onChange={(e) => setClientIdInput(e.target.value)}
-              className="input-field text-xs bg-slate-900 border-cyan-500/40"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn btn-primary w-full py-2 text-xs font-bold"
-            >
-              Save &amp; Open Google Sign-In
-            </button>
-          </form>
-        )}
 
         {/* Secondary Master Password Fallback */}
         {showPasswordForm && (
