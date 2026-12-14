@@ -48,6 +48,7 @@ export default function AdminPanel({
   onDeleteUser,
   onToggleBusinessTier,
   onSyncGoogleSheets,
+  sheetAuthRequired = false,
   goods,
   onAddGoods,
   onUpdateGoods,
@@ -110,6 +111,8 @@ export default function AdminPanel({
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserType, setNewUserType] = useState('business');
+  const [sheetUnlockKey, setSheetUnlockKey] = useState('');
+  const [isUnlockingSheet, setIsUnlockingSheet] = useState(false);
 
   // New Product Form State
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
@@ -712,6 +715,43 @@ export default function AdminPanel({
                 </button>
               </div>
             </div>
+
+            {/* Sheet Auth Key Banner when Google Sign-In is used before Code_gs.txt redeployment */}
+            {sheetAuthRequired && onSyncGoogleSheets && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!sheetUnlockKey.trim()) return;
+                  setIsUnlockingSheet(true);
+                  await onSyncGoogleSheets(false, sheetUnlockKey.trim());
+                  setIsUnlockingSheet(false);
+                }}
+                className="p-3.5 mb-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
+              >
+                <div className="text-xs text-amber-200">
+                  <strong className="block text-amber-300">Sync Registered Users from Google Sheet</strong>
+                  <span className="text-[11px] text-gray-300">
+                    Enter your Google Sheet Admin Password once to load existing sheet users (or redeploy updated <code className="text-cyan-300">Code_gs.txt</code>).
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    type="password"
+                    placeholder="Sheet Admin Password..."
+                    value={sheetUnlockKey}
+                    onChange={(e) => setSheetUnlockKey(e.target.value)}
+                    className="input-field text-xs py-1.5 bg-slate-950 border-amber-500/40 w-44"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isUnlockingSheet || !sheetUnlockKey.trim()}
+                    className="btn btn-warm text-xs py-1.5 px-3 font-bold shrink-0 disabled:opacity-50"
+                  >
+                    {isUnlockingSheet ? 'Syncing...' : 'Load Users'}
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Add User Form */}
             {isAddUserOpen && (

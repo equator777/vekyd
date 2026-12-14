@@ -76,6 +76,34 @@ function checkAndPurgeStaleCacheOnDeploy() {
 
 const CACHES_WERE_PURGED = checkAndPurgeStaleCacheOnDeploy();
 
+function getSeededAdminUsers() {
+  const map = new Map();
+  const addSafe = (u) => {
+    if (!u) return;
+    const { passwordHash: _ignored, ...safeUser } = u;
+    const k = (safeUser.fullPhone || safeUser.phone || safeUser.email || safeUser.id || '').toString().toLowerCase();
+    if (k) map.set(k, safeUser);
+  };
+
+  sanitizeCurrency(INITIAL_USERS).forEach(addSafe);
+  try {
+    const saved = localStorage.getItem('tc_users_v3');
+    if (saved) {
+      const parsed = sanitizeCurrency(JSON.parse(saved));
+      if (Array.isArray(parsed)) parsed.forEach(addSafe);
+    }
+  } catch (_) {}
+  try {
+    const localAuth = localStorage.getItem('tc_local_auth_users_v1');
+    if (localAuth) {
+      const parsedLocal = sanitizeCurrency(JSON.parse(localAuth));
+      if (Array.isArray(parsedLocal)) parsedLocal.forEach(addSafe);
+    }
+  } catch (_) {}
+
+  return Array.from(map.values());
+}
+
 export default function App() {
   // Navigation & Search State
   const [activeTab, setActiveTab] = useState('goods'); // 'goods' | 'trades' | 'sponsor' | 'all-goods'
@@ -109,9 +137,7 @@ export default function App() {
   const [users, setUsers] = useState(() => {
     const isAdmin = sessionStorage.getItem('vekyd_admin_key') || sessionStorage.getItem('vekyd_admin_google_token');
     if (!isAdmin) return [];
-    if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_USERS);
-    const saved = localStorage.getItem('tc_users_v3');
-    return sanitizeCurrency(saved ? JSON.parse(saved) : INITIAL_USERS);
+    return getSeededAdminUsers();
   });
 
   const [goods, setGoods] = useState(() => {
@@ -181,6 +207,7 @@ export default function App() {
   const [isQuickUploadOpen, setIsQuickUploadOpen] = useState(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState(true);
   const [adminAuthError, setAdminAuthError] = useState('');
+  const [sheetAuthRequired, setSheetAuthRequired] = useState(false);
 
   // Complete Google Sign-In OAuth redirect callback if returning from accounts.google.com
   useEffect(() => {
@@ -197,12 +224,13 @@ export default function App() {
           ...baseProfile,
           id: 'admin-master',
           name: authResult.googleUser?.name || baseProfile.name || 'Site Administrator',
-          email: authResult.googleUser?.email || 'vekyd.one@gmail.com',
+          email: authResult.googleUser?.email || 'relentless.edge777@gmail.com',
           avatar: authResult.googleUser?.picture || baseProfile.avatar,
           role: 'Administrator (Owner)',
           userType: 'admin',
           authProvider: 'google'
         };
+        setUsers(getSeededAdminUsers());
         setUser(adminProfile);
         setIsAdminPasswordOpen(false);
         setIsAdminModalOpen(true);
@@ -267,8 +295,17 @@ export default function App() {
         if (isMounted && Array.isArray(liveProducts)) {
           console.log(`[Google Sheet Sync] Successfully received ${liveProducts.length} live products from Google Sheets.`);
           const activeLive = liveProducts.filter(i => !isProductExpired(i));
-          setGoods(sanitizeCurrency(activeLive));
-          localStorage.setItem('tc_goods_v3', JSON.stringify(activeLive));
+          if (activeLive.length > 0) {
+            setGoods(prev => {
+              const map = new Map();
+              sanitizeCurrency(filterActiveGoods(INITIAL_GOODS)).forEach(item => { if (item && item.id) map.set(item.id, item); });
+              prev.forEach(item => { if (item && item.id) map.set(item.id, item); });
+              activeLive.forEach(item => { if (item && item.id) map.set(item.id, item); });
+              const merged = sanitizeCurrency(filterActiveGoods(Array.from(map.values())));
+              localStorage.setItem('tc_goods_v3', JSON.stringify(merged));
+              return merged;
+            });
+          }
         }
       } catch (err) {
         console.warn('[Google Sheet Sync] Live products query notice:', err);
@@ -408,16 +445,20 @@ export default function App() {
     const gToken = googleToken || sessionStorage.getItem('vekyd_admin_google_token') || '';
     if (!key && !gToken) {
       if (!silent) showToast('Admin authentication required.');
-      return;
+      return false;
     }
 
     try {
       const liveUsers = await fetchUsersFromGoogleSheets(key, gToken);
+      setSheetAuthRequired(false);
+      if (key) {
+        sessionStorage.setItem('vekyd_admin_key', key);
+      }
       if (liveUsers && liveUsers.length > 0) {
         setUsers(prev => {
           const map = new Map();
-          // Seed with current users
-          prev.forEach(u => {
+          // Seed with current users + initial/local users
+          [...getSeededAdminUsers(), ...prev].forEach(u => {
             const k = (u.fullPhone || u.phone || u.email || u.id || '').toString().toLowerCase();
             if (k) map.set(k, u);
           });
@@ -435,12 +476,24 @@ export default function App() {
         if (!silent) {
           showToast(`✓ Synced ${liveUsers.length} accounts from Google Sheet!`);
         }
-      } else if (!silent) {
-        showToast('Google Sheet sync complete (Up to date)');
+        return true;
+      } else {
+        setUsers(prev => (prev.length > 0 ? prev : getSeededAdminUsers()));
+        if (!silent) {
+          showToast('Google Sheet sync complete (Up to date)');
+        }
+        return true;
       }
     } catch (err) {
       console.warn('Google Sheet sync error:', err);
-      if (!silent) showToast('Sync check finished');
+      if (err?.code === 'UNAUTHORIZED') {
+        setSheetAuthRequired(true);
+        setUsers(prev => (prev.length > 0 ? prev : getSeededAdminUsers()));
+        if (!silent) showToast('Enter your Google Sheet Admin Key to sync sheet users (or redeploy Code_gs.txt).');
+      } else if (!silent) {
+        showToast('Sync check finished');
+      }
+      return false;
     }
   };
 
@@ -985,12 +1038,13 @@ export default function App() {
             ...baseProfile,
             id: 'admin-master',
             name: googleUser?.name || baseProfile.name || 'Site Administrator',
-            email: googleUser?.email || 'vekyd.one@gmail.com',
+            email: googleUser?.email || 'relentless.edge777@gmail.com',
             avatar: googleUser?.picture || baseProfile.avatar,
             role: 'Administrator (Owner)',
             userType: 'admin',
             authProvider: googleUser ? 'google' : 'password'
           };
+          setUsers(getSeededAdminUsers());
           setUser(adminProfile);
           setIsAdminModalOpen(true);
           showToast(
@@ -1010,6 +1064,7 @@ export default function App() {
         onDeleteUser={handleDeleteUser}
         onToggleBusinessTier={handleToggleBusinessTier}
         onSyncGoogleSheets={handleSyncUsersFromGoogleSheets}
+        sheetAuthRequired={sheetAuthRequired}
         goods={goods}
         onAddGoods={handleAddGoods}
         onUpdateGoods={handleUpdateGoods}

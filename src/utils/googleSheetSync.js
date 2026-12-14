@@ -29,7 +29,13 @@ export async function fetchUsersFromGoogleSheets(adminSecret = '', googleToken =
     if (data && data.success && Array.isArray(data.users)) {
       return data.users;
     }
+    if (data && data.success === false && /unauthorized/i.test(data.error || '')) {
+      const err = new Error(data.error);
+      err.code = 'UNAUTHORIZED';
+      throw err;
+    }
   } catch (err) {
+    if (err?.code === 'UNAUTHORIZED') throw err;
     try {
       const postRes = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
         method: 'POST',
@@ -40,8 +46,13 @@ export async function fetchUsersFromGoogleSheets(adminSecret = '', googleToken =
       if (postData && postData.success && Array.isArray(postData.users)) {
         return postData.users;
       }
-    } catch (_) {
-      // Endpoint may have rejected unauthorized request or returned non-JSON
+      if (postData && postData.success === false && /unauthorized/i.test(postData.error || '')) {
+        const authErr = new Error(postData.error);
+        authErr.code = 'UNAUTHORIZED';
+        throw authErr;
+      }
+    } catch (innerErr) {
+      if (innerErr?.code === 'UNAUTHORIZED') throw innerErr;
     }
   }
   return null;

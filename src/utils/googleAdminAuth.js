@@ -4,8 +4,8 @@
  * and restricts Admin access strictly to vekyd.one@gmail.com.
  */
 
-export const ADMIN_GOOGLE_EMAIL = 'vekyd.one@gmail.com';
-export const ADMIN_GOOGLE_EMAILS = ['vekyd.one@gmail.com', 'relentless.edge777@gmail.com'];
+export const ADMIN_GOOGLE_EMAIL = 'relentless.edge777@gmail.com';
+export const ADMIN_GOOGLE_EMAILS = ['relentless.edge777@gmail.com', 'vekyd.one@gmail.com'];
 const DEFAULT_GOOGLE_CLIENT_ID = '980688365392-lpvr2ubbamjrgmhokd9qitda6ll8mvql.apps.googleusercontent.com';
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'vekyd_google_client_id';
 const GOOGLE_OAUTH_STATE_KEY = 'vekyd_google_oauth_state';
