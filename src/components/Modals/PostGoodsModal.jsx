@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Plus, Sparkles, AlertCircle, Building2, Clock, CheckCircle2, UserCheck } from 'lucide-react';
 import ProductMediaUploader from '../Common/ProductMediaUploader';
 import { GOODS_CATEGORIES } from '../../data/initialData';
@@ -21,6 +21,13 @@ export default function PostGoodsModal({
   const [description, setDescription] = useState('');
   const [images, setImages] = useState([]);
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (isOpen && currentUser && !location) {
+      const userLoc = currentUser.location || [currentUser.cityState, currentUser.country].filter(Boolean).join(', ');
+      if (userLoc) setLocation(userLoc);
+    }
+  }, [isOpen, currentUser]);
 
   if (!isOpen) return null;
 

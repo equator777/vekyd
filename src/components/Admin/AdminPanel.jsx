@@ -38,6 +38,7 @@ import ImageUploader from '../Common/ImageUploader';
 import { handleImageError, DEFAULT_AVATAR_FALLBACK, DEFAULT_PRODUCT_FALLBACK, DEFAULT_AD_FALLBACK } from '../../utils/imageUtils';
 import { isProductExpired, getProductDaysLeft } from '../../utils/productUtils';
 import { getStoredCloudinaryCredentials, saveStoredCloudinaryCredentials } from '../../utils/cloudinary';
+import { getGoogleClientId, saveGoogleClientId, ADMIN_GOOGLE_EMAIL } from '../../utils/googleAdminAuth';
 
 export default function AdminPanel({
   isOpen,
@@ -71,6 +72,7 @@ export default function AdminPanel({
   const [ghRepo, setGhRepo] = useState(() => localStorage.getItem('vekyd_gh_repo') || 'vekyd');
   const [ghToken, setGhToken] = useState(() => localStorage.getItem('vekyd_gh_token') || '');
   const [autoPush, setAutoPush] = useState(() => localStorage.getItem('vekyd_gh_auto_push') !== 'false');
+  const [googleClientId, setGoogleClientId] = useState(() => getGoogleClientId());
 
   const [isDeploying, setIsDeploying] = useState(false);
   const [deployStatus, setDeployStatus] = useState(null);
@@ -358,7 +360,14 @@ export default function AdminPanel({
   const filteredUsers = users.filter(u => {
     if (!userSearch.trim()) return true;
     const q = userSearch.toLowerCase();
-    return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.userType.toLowerCase().includes(q);
+    return (
+      (u.name || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      (u.phone || '').toLowerCase().includes(q) ||
+      (u.cityState || '').toLowerCase().includes(q) ||
+      (u.country || '').toLowerCase().includes(q) ||
+      (u.userType || '').toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -627,6 +636,29 @@ export default function AdminPanel({
 
             </div>
 
+            {/* Admin Google OAuth Settings */}
+            <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-2">
+              <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                <span>Admin Google Sign-In Configuration ({ADMIN_GOOGLE_EMAIL})</span>
+              </h4>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+                  value={googleClientId}
+                  onChange={(e) => {
+                    setGoogleClientId(e.target.value);
+                    saveGoogleClientId(e.target.value);
+                  }}
+                  className="input-field text-xs bg-slate-900 border-white/15 flex-1"
+                />
+              </div>
+              <p className="text-[10px] text-gray-400">
+                Used by Admin Google Sign-In ({ADMIN_GOOGLE_EMAIL}). Can also be set via <code className="text-cyan-300">VITE_GOOGLE_CLIENT_ID</code> in Netlify environment variables.
+              </p>
+            </div>
+
             {/* Workflow Guide */}
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs text-gray-300 space-y-2">
               <h4 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
@@ -743,7 +775,17 @@ export default function AdminPanel({
                           />
                           <div>
                             <span className="font-bold text-white block">{u.name}</span>
-                            <span className="text-[11px] text-gray-400 block">{u.email}</span>
+                            {u.email && <span className="text-[11px] text-gray-400 block">{u.email}</span>}
+                            {u.phone && (
+                              <span className="text-[11px] text-cyan-300 block">
+                                {u.countryCode || ''} {u.phone}
+                              </span>
+                            )}
+                            {(u.cityState || u.country) && (
+                              <span className="text-[10px] text-gray-400 block">
+                                {[u.cityState, u.country].filter(Boolean).join(', ')}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

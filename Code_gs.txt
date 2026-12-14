@@ -6,14 +6,13 @@ function doGet(e) {
     // Branch: Get All Registered Users via GET (SECURED: Admin Only)
     // -------------------------------------------------------------
     if (action === "getusers") {
-      var scriptProperties = PropertiesService.getScriptProperties();
-      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
       var reqSecret = String(e.parameter.adminSecret || e.parameter.password || e.parameter.token || "").trim();
+      var gToken = String(e.parameter.googleAccessToken || "").trim();
 
-      if (!reqSecret || reqSecret !== realPassword) {
+      if (!isAuthorizedAdmin(reqSecret, gToken)) {
         return ContentService.createTextOutput(JSON.stringify({
           success: false,
-          error: "Unauthorized access: Valid Admin Master Key required."
+          error: "Unauthorized access: Valid Admin Master Key or Authorized Google Account required."
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
@@ -73,14 +72,13 @@ function doPost(e) {
     // Branch 1: Get All Registered Users (SECURED: Admin Only)
     // -------------------------------------------------------------
     if (action === "getusers") {
-      var scriptProperties = PropertiesService.getScriptProperties();
-      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
       var reqSecret = String(data.adminSecret || data.password || data.token || "").trim();
+      var gToken = String(data.googleAccessToken || "").trim();
 
-      if (!reqSecret || reqSecret !== realPassword) {
+      if (!isAuthorizedAdmin(reqSecret, gToken)) {
         return ContentService.createTextOutput(JSON.stringify({
           success: false,
-          error: "Unauthorized access: Valid Admin Master Key required."
+          error: "Unauthorized access: Valid Admin Master Key or Authorized Google Account required."
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
@@ -88,8 +86,26 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 2: Site Owner / Admin Verification
+    // Branch 2: Site Owner / Admin Verification (Password or Google)
     // -------------------------------------------------------------
+    if (action === "verifyadmingoogle") {
+      var gAccessToken = String(data.accessToken || data.googleAccessToken || "").trim();
+      if (verifyAdminGoogleToken(gAccessToken)) {
+        var scriptProps = PropertiesService.getScriptProperties();
+        var adminPwd = String(scriptProps.getProperty("ADMIN_PASSWORD") || "").trim();
+        return ContentService.createTextOutput(JSON.stringify({
+          success: true,
+          email: "vekyd.one@gmail.com",
+          adminKey: adminPwd
+        })).setMimeType(ContentService.MimeType.JSON);
+      } else {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: "Unauthorized Google account. Only vekyd.one@gmail.com is allowed."
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+
     if (action === "verifyadmin") {
       var scriptProperties = PropertiesService.getScriptProperties();
       var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
@@ -105,52 +121,50 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 3: User Registration (With Mobile & Duplicate Checks)
+    // Branch 3: User Registration (Full Name, International Phone + Country Code, City/State, Country, Password)
     // -------------------------------------------------------------
     if (action === "registeruser") {
       var usersSheet = getUsersSheet();
+      var fullName = String(data.name || "").trim();
       var emailToRegister = String(data.email || "").toLowerCase().trim();
-      var cleanPhone = String(data.phone || "").replace(/\D/g, ""); // Strip non-numeric chars
+      var countryCode = String(data.countryCode || "+91").trim();
+      var cleanPhone = String(data.phone || "").replace(/\D/g, "");
+      var fullPhone = String(data.fullPhone || (countryCode.replace(/\D/g, "") + cleanPhone)).replace(/\D/g, "");
+      var cityState = String(data.cityState || "").trim();
+      var country = String(data.country || "").trim();
 
-      // Normalize Indian 10-digit format (drop leading 91 or 0)
-      if (cleanPhone.length === 12 && cleanPhone.startsWith("91")) {
-        cleanPhone = cleanPhone.slice(2);
-      } else if (cleanPhone.length === 11 && cleanPhone.startsWith("0")) {
-        cleanPhone = cleanPhone.slice(1);
-      }
-
-      if (!emailToRegister) {
-        return ContentService.createTextOutput(JSON.stringify({ success: false, error: "Email is required." }))
+      if (!fullName) {
+        return ContentService.createTextOutput(JSON.stringify({ success: false, error: "Full Name is required." }))
           .setMimeType(ContentService.MimeType.JSON);
       }
 
-      // Validate 10-digit Indian Mobile format (starts with 6-9)
-      if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      if (!cleanPhone || cleanPhone.length < 6 || cleanPhone.length > 15) {
         return ContentService.createTextOutput(JSON.stringify({
           success: false,
-          error: "Please enter a valid 10-digit Indian mobile number."
+          error: "Please enter a valid phone number."
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
-      // Check duplicates across Email (Col D) and Phone (Col E)
+      // Check duplicates across Email (Col D) and Phone (Col E) / Full Phone (Col M)
       var lastRow = usersSheet.getLastRow();
       if (lastRow > 1) {
-        var existingUsers = usersSheet.getRange(2, 4, lastRow - 1, 2).getValues();
-        for (var k = 0; k < existingUsers.length; k++) {
-          var existingEmail = String(existingUsers[k][0] || "").toLowerCase().trim();
-          var existingPhone = String(existingUsers[k][1] || "").replace(/\D/g, "");
+        var existingRows = usersSheet.getRange(2, 1, lastRow - 1, Math.max(usersSheet.getLastColumn(), 15)).getValues();
+        for (var k = 0; k < existingRows.length; k++) {
+          var existingEmail = String(existingRows[k][3] || "").toLowerCase().trim();
+          var existingPhone = String(existingRows[k][4] || "").replace(/\D/g, "");
+          var existingFullPhone = String(existingRows[k][12] || "").replace(/\D/g, "");
 
-          if (existingEmail === emailToRegister) {
+          if (emailToRegister && existingEmail && existingEmail === emailToRegister) {
             return ContentService.createTextOutput(JSON.stringify({
               success: false,
               error: "An account with this email address already exists."
             })).setMimeType(ContentService.MimeType.JSON);
           }
 
-          if (existingPhone === cleanPhone) {
+          if ((existingFullPhone && existingFullPhone === fullPhone) || (existingPhone && existingPhone === cleanPhone)) {
             return ContentService.createTextOutput(JSON.stringify({
               success: false,
-              error: "This mobile number is already registered to another account."
+              error: "This phone number is already registered to another account."
             })).setMimeType(ContentService.MimeType.JSON);
           }
         }
@@ -163,7 +177,7 @@ function doPost(e) {
       usersSheet.appendRow([
         new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
         userId,
-        data.name || "",
+        fullName,
         emailToRegister,
         cleanPhone,
         hashedPassword,
@@ -171,19 +185,27 @@ function doPost(e) {
         data.role || "General Seller (1 Item Max)",
         data.businessName || "",
         data.subscriptionExpiresAt || "",
-        data.avatar || ""
+        data.avatar || "",
+        countryCode,
+        fullPhone,
+        cityState,
+        country
       ]);
 
       var safeUser = {
         id: userId,
-        name: data.name,
+        name: fullName,
         email: emailToRegister,
+        countryCode: countryCode,
         phone: cleanPhone,
-        userType: data.userType,
-        role: data.role,
-        businessName: data.businessName,
-        subscriptionExpiresAt: data.subscriptionExpiresAt,
-        avatar: data.avatar,
+        fullPhone: fullPhone,
+        cityState: cityState,
+        country: country,
+        userType: data.userType || "general",
+        role: data.role || "General Seller (1 Item Max)",
+        businessName: data.businessName || null,
+        subscriptionExpiresAt: data.subscriptionExpiresAt || null,
+        avatar: data.avatar || "",
         registeredDate: new Date().toISOString().split("T")[0]
       };
 
@@ -194,7 +216,7 @@ function doPost(e) {
     }
 
     // -------------------------------------------------------------
-    // Branch 4: User Login (Supports either Email or Phone login)
+    // Branch 4: User Login (Phone Number + Password, with legacy Email fallback)
     // -------------------------------------------------------------
     if (action === "loginuser") {
       var usersSheet = getUsersSheet();
@@ -205,8 +227,10 @@ function doPost(e) {
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
-      var identifier = String(data.email || "").toLowerCase().trim();
-      var cleanIdentifierPhone = identifier.replace(/\D/g, "");
+      var rawPhone = String(data.phone || data.email || "").trim();
+      var cleanInputPhone = rawPhone.replace(/\D/g, "");
+      var inputFullPhone = String(data.fullPhone || "").replace(/\D/g, "");
+      var identifierEmail = String(data.email || "").toLowerCase().trim();
       var hashedInputPassword = hashPassword(data.password || "");
       var rows = usersSheet.getDataRange().getValues();
       var matchedUser = null;
@@ -214,17 +238,23 @@ function doPost(e) {
       for (var j = 1; j < rows.length; j++) {
         var rowEmail = String(rows[j][3] || "").toLowerCase().trim();
         var rowPhone = String(rows[j][4] || "").replace(/\D/g, "");
+        var rowFullPhone = String(rows[j][12] || "").replace(/\D/g, "");
         var rowHash = String(rows[j][5] || "").trim();
 
-        var isEmailMatch = (rowEmail && rowEmail === identifier);
-        var isPhoneMatch = (cleanIdentifierPhone.length === 10 && rowPhone === cleanIdentifierPhone);
+        var isFullPhoneMatch = (inputFullPhone && rowFullPhone && rowFullPhone === inputFullPhone);
+        var isPhoneMatch = (cleanInputPhone && rowPhone && rowPhone === cleanInputPhone);
+        var isEmailMatch = (identifierEmail && rowEmail && rowEmail === identifierEmail);
 
-        if ((isEmailMatch || isPhoneMatch) && rowHash === hashedInputPassword) {
+        if ((isFullPhoneMatch || isPhoneMatch || isEmailMatch) && rowHash === hashedInputPassword) {
           matchedUser = {
             id: rows[j][1],
             name: rows[j][2],
-            email: rows[j][3],
+            email: rows[j][3] || "",
+            countryCode: rows[j][11] || "+91",
             phone: rows[j][4] || "",
+            fullPhone: rows[j][12] || rows[j][4] || "",
+            cityState: rows[j][13] || "",
+            country: rows[j][14] || "",
             userType: rows[j][6],
             role: rows[j][7],
             businessName: rows[j][8] || null,
@@ -244,7 +274,7 @@ function doPost(e) {
       } else {
         return ContentService.createTextOutput(JSON.stringify({
           success: false,
-          error: "Invalid email/phone or password."
+          error: "Invalid phone number or password."
         })).setMimeType(ContentService.MimeType.JSON);
       }
     }
@@ -253,14 +283,13 @@ function doPost(e) {
     // Branch 5: Delete User From Google Sheet (SECURED: Admin Only)
     // -------------------------------------------------------------
     if (action === "deleteuser") {
-      var scriptProperties = PropertiesService.getScriptProperties();
-      var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
       var reqSecret = String(data.adminSecret || data.password || data.token || "").trim();
+      var gToken = String(data.googleAccessToken || "").trim();
 
-      if (!reqSecret || reqSecret !== realPassword) {
+      if (!isAuthorizedAdmin(reqSecret, gToken)) {
         return ContentService.createTextOutput(JSON.stringify({
           success: false,
-          error: "Unauthorized access: Valid Admin Master Key required."
+          error: "Unauthorized access: Valid Admin Master Key or Authorized Google Account required."
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
@@ -511,6 +540,38 @@ function doPost(e) {
 }
 
 // -------------------------------------------------------------
+// Helper: Verify Admin via Password OR Authorized Google OAuth Token
+// -------------------------------------------------------------
+function verifyAdminGoogleToken(accessToken) {
+  if (!accessToken) return false;
+  try {
+    var resp = UrlFetchApp.fetch(
+      "https://oauth2.googleapis.com/tokeninfo?access_token=" + encodeURIComponent(accessToken),
+      { muteHttpExceptions: true }
+    );
+    if (resp.getResponseCode() !== 200) return false;
+    var info = JSON.parse(resp.getContentText());
+    var email = String(info.email || "").toLowerCase().trim();
+    var verified = String(info.email_verified || "").toLowerCase() === "true" || info.email_verified === true;
+    return verified && email === "vekyd.one@gmail.com";
+  } catch (err) {
+    return false;
+  }
+}
+
+function isAuthorizedAdmin(reqSecret, googleAccessToken) {
+  var scriptProperties = PropertiesService.getScriptProperties();
+  var realPassword = String(scriptProperties.getProperty("ADMIN_PASSWORD") || "").trim();
+  if (reqSecret && realPassword && reqSecret === realPassword) {
+    return true;
+  }
+  if (googleAccessToken && verifyAdminGoogleToken(googleAccessToken)) {
+    return true;
+  }
+  return false;
+}
+
+// -------------------------------------------------------------
 // Helper: Find or Create "Users" Tab
 // -------------------------------------------------------------
 function getUsersSheet() {
@@ -522,7 +583,11 @@ function getUsersSheet() {
     }
   }
   var newSheet = ss.insertSheet("Users");
-  newSheet.appendRow(["Timestamp", "User ID", "Name", "Email", "Mobile / WhatsApp", "Password Hash", "User Type", "Role", "Business Name", "Subscription Expiry", "Avatar URL"]);
+  newSheet.appendRow([
+    "Timestamp", "User ID", "Name", "Email", "Mobile / WhatsApp", "Password Hash",
+    "User Type", "Role", "Business Name", "Subscription Expiry", "Avatar URL",
+    "Country Code", "Full Phone", "City / State", "Country"
+  ]);
   return newSheet;
 }
 
@@ -545,7 +610,11 @@ function getUsersOutput() {
         id: row[1] ? String(row[1]).trim() : "u-gs-" + (i + 1),
         name: "User",
         email: "",
+        countryCode: row[11] ? String(row[11]).trim() : "+91",
         phone: "",
+        fullPhone: row[12] ? String(row[12]).replace(/\D/g, "") : "",
+        cityState: row[13] ? String(row[13]).trim() : "",
+        country: row[14] ? String(row[14]).trim() : "",
         userType: "general",
         role: "General Seller (1 Item Max)",
         businessName: null,
@@ -565,6 +634,10 @@ function getUsersOutput() {
 
         if (col.indexOf("name") > -1 && col.indexOf("business") === -1) u.name = val;
         else if (col.indexOf("email") > -1) u.email = String(val || "").trim().toLowerCase();
+        else if (col.indexOf("full phone") > -1) u.fullPhone = String(val || "").replace(/\D/g, "");
+        else if (col.indexOf("country code") > -1) u.countryCode = String(val || "+91").trim();
+        else if (col.indexOf("city") > -1 || col.indexOf("state") > -1) u.cityState = String(val || "").trim();
+        else if (col === "country") u.country = String(val || "").trim();
         else if (col.indexOf("mobile") > -1 || col.indexOf("phone") > -1 || col.indexOf("whatsapp") > -1) u.phone = String(val || "").replace(/\D/g, "");
         else if (col.indexOf("type") > -1 || col.indexOf("tier") > -1) u.userType = val;
         else if (col.indexOf("role") > -1) u.role = val;

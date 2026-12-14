@@ -106,7 +106,7 @@ export default function App() {
 
   // Core Data Persistence with v3 keys (SECURE: User database only loaded when Admin is authenticated)
   const [users, setUsers] = useState(() => {
-    const isAdmin = sessionStorage.getItem('vekyd_admin_key');
+    const isAdmin = sessionStorage.getItem('vekyd_admin_key') || sessionStorage.getItem('vekyd_admin_google_token');
     if (!isAdmin) return [];
     if (CACHES_WERE_PURGED) return sanitizeCurrency(INITIAL_USERS);
     const saved = localStorage.getItem('tc_users_v3');
@@ -209,7 +209,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('tc_trade_categories_v2', JSON.stringify(tradeCategories)); }, [tradeCategories]);
   // SECURE: Only keep user database in localStorage for authenticated Admin session; remove for visitors
   useEffect(() => {
-    if (sessionStorage.getItem('vekyd_admin_key')) {
+    if (sessionStorage.getItem('vekyd_admin_key') || sessionStorage.getItem('vekyd_admin_google_token')) {
       localStorage.setItem('tc_users_v3', JSON.stringify(users));
     } else {
       localStorage.removeItem('tc_users_v3');
@@ -362,26 +362,27 @@ export default function App() {
   };
 
   // Live synchronization with Google Sheets User Database (SECURE: Admin Only)
-  const handleSyncUsersFromGoogleSheets = async (silent = false, adminKey = '') => {
-    const key = adminKey || sessionStorage.getItem('vekyd_admin_key');
-    if (!key) {
+  const handleSyncUsersFromGoogleSheets = async (silent = false, adminKey = '', googleToken = '') => {
+    const key = adminKey || sessionStorage.getItem('vekyd_admin_key') || '';
+    const gToken = googleToken || sessionStorage.getItem('vekyd_admin_google_token') || '';
+    if (!key && !gToken) {
       if (!silent) showToast('Admin authentication required.');
       return;
     }
 
     try {
-      const liveUsers = await fetchUsersFromGoogleSheets(key);
+      const liveUsers = await fetchUsersFromGoogleSheets(key, gToken);
       if (liveUsers && liveUsers.length > 0) {
         setUsers(prev => {
           const map = new Map();
           // Seed with current users
           prev.forEach(u => {
-            const k = (u.email || u.id || '').toLowerCase();
+            const k = (u.fullPhone || u.phone || u.email || u.id || '').toString().toLowerCase();
             if (k) map.set(k, u);
           });
           // Merge live users from Google Sheets
           liveUsers.forEach(u => {
-            const k = (u.email || u.id || '').toLowerCase();
+            const k = (u.fullPhone || u.phone || u.email || u.id || '').toString().toLowerCase();
             if (k) {
               map.set(k, { ...map.get(k), ...u });
             }
@@ -404,7 +405,7 @@ export default function App() {
 
   // SECURE: Auto-sync users ONLY when Admin Panel is authenticated and open
   useEffect(() => {
-    if (isAdminModalOpen && sessionStorage.getItem('vekyd_admin_key')) {
+    if (isAdminModalOpen && (sessionStorage.getItem('vekyd_admin_key') || sessionStorage.getItem('vekyd_admin_google_token'))) {
       handleSyncUsersFromGoogleSheets(true);
     }
   }, [isAdminModalOpen]);
@@ -918,6 +919,8 @@ export default function App() {
           showToast(`Logged in as ${u.name}`);
         }}
         onLogout={() => {
+          sessionStorage.removeItem('vekyd_admin_key');
+          sessionStorage.removeItem('vekyd_admin_google_token');
           setUser(null);
           showToast('Signed out');
         }}
@@ -926,19 +929,31 @@ export default function App() {
       <AdminPasswordModal
         isOpen={isAdminPasswordOpen}
         onClose={() => setIsAdminPasswordOpen(false)}
-        onAdminSuccess={(verifiedKey) => {
+        onAdminSuccess={(authResult) => {
           setIsAdminPasswordOpen(false);
-          const adminProfile = INITIAL_USERS[0] || {
+          const verifiedKey = typeof authResult === 'string' ? authResult : (authResult?.verifiedKey || '');
+          const googleToken = typeof authResult === 'object' ? (authResult?.googleToken || '') : '';
+          const googleUser = typeof authResult === 'object' ? (authResult?.googleUser || null) : null;
+
+          const baseProfile = INITIAL_USERS[0] || {};
+          const adminProfile = {
+            ...baseProfile,
             id: 'admin-master',
-            name: 'Site Administrator',
-            email: 'admin@vekyd.com',
+            name: googleUser?.name || baseProfile.name || 'Site Administrator',
+            email: googleUser?.email || 'vekyd.one@gmail.com',
+            avatar: googleUser?.picture || baseProfile.avatar,
             role: 'Administrator (Owner)',
-            userType: 'admin'
+            userType: 'admin',
+            authProvider: googleUser ? 'google' : 'password'
           };
           setUser(adminProfile);
           setIsAdminModalOpen(true);
-          showToast('✓ Site Owner Admin Authenticated Successfully!');
-          handleSyncUsersFromGoogleSheets(true, verifiedKey);
+          showToast(
+            googleUser
+              ? `✓ Admin signed in with Google (${googleUser.email})`
+              : '✓ Site Owner Admin Authenticated Successfully!'
+          );
+          handleSyncUsersFromGoogleSheets(true, verifiedKey, googleToken);
         }}
       />
 

@@ -18,7 +18,7 @@ export default function RegisterTradeModal({
   const [title, setTitle] = useState('');
   const [experienceYears, setExperienceYears] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
-  const [location, setLocation] = useState('Denver, CO');
+  const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [bio, setBio] = useState('');
@@ -29,6 +29,13 @@ export default function RegisterTradeModal({
     if (currentUser) {
       if (!name) setName(currentUser.name || '');
       if (!email) setEmail(currentUser.email || '');
+      if (!phone && currentUser.phone) {
+        setPhone(`${currentUser.countryCode || ''} ${currentUser.phone}`.trim());
+      }
+      if (!location) {
+        const userLoc = currentUser.location || [currentUser.cityState, currentUser.country].filter(Boolean).join(', ');
+        if (userLoc) setLocation(userLoc);
+      }
       if (!avatarUrl && currentUser.avatar) setAvatarUrl(currentUser.avatar);
     }
   }, [currentUser]);

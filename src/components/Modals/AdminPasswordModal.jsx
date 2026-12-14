@@ -1,16 +1,96 @@
 import React, { useState } from 'react';
-import { X, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { X, Lock, ShieldCheck, AlertCircle, KeyRound, Settings } from 'lucide-react';
+import {
+  ADMIN_GOOGLE_EMAIL,
+  getGoogleClientId,
+  saveGoogleClientId,
+  authenticateAdminWithGoogle
+} from '../../utils/googleAdminAuth';
 
 const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
+
+function GoogleLogoIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
 
 export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+
+  const [clientIdInput, setClientIdInput] = useState(() => getGoogleClientId());
+  const [showClientIdSetup, setShowClientIdSetup] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e) => {
+  const handleGoogleLogin = async (overrideClientId = '') => {
+    const activeClientId = (overrideClientId || clientIdInput || getGoogleClientId()).trim();
+    if (!activeClientId) {
+      setShowClientIdSetup(true);
+      setErrorMsg('Please configure your Google OAuth 2.0 Web Client ID to open Google Sign-In.');
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg('');
+
+    try {
+      const authResult = await authenticateAdminWithGoogle(activeClientId);
+      sessionStorage.setItem('vekyd_admin_google_token', authResult.accessToken);
+      if (authResult.adminKey) {
+        sessionStorage.setItem('vekyd_admin_key', authResult.adminKey);
+      }
+      setErrorMsg('');
+      setPassword('');
+      onAdminSuccess({
+        verifiedKey: authResult.adminKey || '',
+        googleToken: authResult.accessToken,
+        googleUser: authResult.googleUser
+      });
+    } catch (err) {
+      if (err?.message === 'MISSING_GOOGLE_CLIENT_ID') {
+        setShowClientIdSetup(true);
+        setErrorMsg('Please enter your Google OAuth Web Client ID to continue.');
+      } else {
+        setErrorMsg(err?.message || 'Google Sign-In failed. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveClientIdAndSignIn = async (e) => {
+    e.preventDefault();
+    const cleaned = saveGoogleClientId(clientIdInput);
+    if (!cleaned) {
+      setErrorMsg('Please enter a valid Google OAuth Client ID (ending in .apps.googleusercontent.com).');
+      return;
+    }
+    setShowClientIdSetup(false);
+    await handleGoogleLogin(cleaned);
+  };
+
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     if (!password.trim()) {
       setErrorMsg('Please enter the admin password.');
@@ -39,7 +119,11 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
         sessionStorage.setItem('vekyd_admin_key', verifiedKey);
         setPassword('');
         setErrorMsg('');
-        onAdminSuccess(verifiedKey);
+        onAdminSuccess({
+          verifiedKey,
+          googleToken: '',
+          googleUser: null
+        });
       } else {
         setErrorMsg('Incorrect Admin Password! Access denied.');
       }
@@ -57,9 +141,11 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
     onClose();
   };
 
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://vekyd.netlify.app';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="glass-card w-full max-w-sm bg-slate-900 border border-amber-500/40 rounded-3xl p-6 relative shadow-2xl">
+      <div className="glass-card w-full max-w-md bg-slate-900 border border-amber-500/40 rounded-3xl p-6 relative shadow-2xl max-h-[92vh] overflow-y-auto">
 
         {/* Close Button */}
         <button
@@ -71,59 +157,128 @@ export default function AdminPasswordModal({ isOpen, onClose, onAdminSuccess }) 
         </button>
 
         {/* Header */}
-        <div className="text-center mb-6">
+        <div className="text-center mb-5">
           <div className="w-14 h-14 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto mb-3 shadow-lg">
-            <Lock className="w-7 h-7" />
+            <ShieldCheck className="w-7 h-7" />
           </div>
-          <h3 className="text-xl font-extrabold text-white">Admin Master Authentication</h3>
-          <p className="text-xs text-gray-400 mt-1">Enter site owner master password to unlock Admin Control Portal</p>
+          <h3 className="text-xl font-extrabold text-white">Admin Authentication</h3>
+          <p className="text-xs text-gray-400 mt-1">
+            Sign in with authorized Google account <strong className="text-amber-300">{ADMIN_GOOGLE_EMAIL}</strong>
+          </p>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="label text-xs">Admin Master Password</label>
-            <input
-              type="password"
-              required
-              autoFocus
-              placeholder="Enter admin password..."
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setErrorMsg('');
-              }}
-              disabled={loading}
-              className="input-field border-amber-500/40 text-amber-200"
-            />
-          </div>
+        {/* Google Sign-In Primary Section */}
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => handleGoogleLogin()}
+            disabled={loading}
+            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-gray-100 text-slate-900 font-bold text-xs shadow-lg flex items-center justify-center gap-2.5 transition-all disabled:opacity-50"
+          >
+            <GoogleLogoIcon />
+            <span>{loading ? 'Opening Google Sign-In...' : `Continue with Google (${ADMIN_GOOGLE_EMAIL})`}</span>
+          </button>
 
-          {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2 animate-fade-in">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <div className="pt-2 flex items-center justify-end gap-2">
+          <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
             <button
               type="button"
-              onClick={handleClose}
-              disabled={loading}
-              className="btn btn-secondary text-xs"
+              onClick={() => setShowClientIdSetup(prev => !prev)}
+              className="hover:text-cyan-300 inline-flex items-center gap-1 transition-colors"
             >
-              Cancel
+              <Settings className="w-3 h-3" />
+              <span>{showClientIdSetup ? 'Hide Google Client ID' : 'Configure Google Client ID'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowPasswordForm(prev => !prev);
+                setErrorMsg('');
+              }}
+              className="hover:text-amber-300 inline-flex items-center gap-1 transition-colors"
+            >
+              <KeyRound className="w-3 h-3" />
+              <span>{showPasswordForm ? 'Hide Password Login' : 'Use Master Password'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Inline Google OAuth Client ID Setup (if needed) */}
+        {showClientIdSetup && (
+          <form onSubmit={handleSaveClientIdAndSignIn} className="mt-4 p-3.5 rounded-2xl bg-slate-950 border border-cyan-500/30 space-y-2.5 animate-fade-in">
+            <div className="text-[11px] text-cyan-200 leading-relaxed">
+              <p className="font-bold text-white mb-1">Google OAuth 2.0 Web Client ID</p>
+              <p className="text-gray-400">
+                Paste your Google Cloud OAuth Client ID (authorized origin: <code className="text-cyan-300">{currentOrigin}</code>), or set <code className="text-cyan-300">VITE_GOOGLE_CLIENT_ID</code> in Netlify.
+              </p>
+            </div>
+            <input
+              type="text"
+              placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+              value={clientIdInput}
+              onChange={(e) => setClientIdInput(e.target.value)}
+              className="input-field text-xs bg-slate-900 border-cyan-500/40"
+            />
             <button
               type="submit"
               disabled={loading}
-              className="btn btn-warm text-xs px-5 font-bold shadow-lg shadow-rose-500/30 disabled:opacity-50"
+              className="btn btn-primary w-full py-2 text-xs font-bold"
+            >
+              Save Client ID &amp; Open Google Sign-In
+            </button>
+          </form>
+        )}
+
+        {/* Secondary Master Password Fallback Form */}
+        {showPasswordForm && (
+          <form onSubmit={handlePasswordSubmit} className="mt-4 pt-4 border-t border-white/10 space-y-3 animate-fade-in">
+            <div>
+              <label className="label text-xs flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-amber-400" />
+                <span>Admin Master Password</span>
+              </label>
+              <input
+                type="password"
+                required
+                placeholder="Enter admin password..."
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setErrorMsg('');
+                }}
+                disabled={loading}
+                className="input-field border-amber-500/40 text-amber-200"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn btn-warm w-full text-xs py-2.5 font-bold shadow-lg shadow-rose-500/30 disabled:opacity-50"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>{loading ? 'Verifying...' : 'Authenticate Admin'}</span>
+              <span>{loading ? 'Verifying...' : 'Authenticate with Password'}</span>
             </button>
+          </form>
+        )}
+
+        {errorMsg && (
+          <div className="mt-4 p-3 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2 animate-fade-in">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>{errorMsg}</span>
           </div>
-        </form>
+        )}
+
+        <div className="mt-4 pt-3 border-t border-white/10 flex justify-end">
+          <button
+            type="button"
+            onClick={handleClose}
+            disabled={loading}
+            className="btn btn-secondary text-xs"
+          >
+            Cancel
+          </button>
+        </div>
 
       </div>
     </div>

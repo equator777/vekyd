@@ -12,15 +12,19 @@ export const GOOGLE_SHEET_WEBHOOK_URL =
  * @param {string} [adminSecret]
  * @returns {Promise<Array<object>|null>}
  */
-export async function fetchUsersFromGoogleSheets(adminSecret = '') {
+export async function fetchUsersFromGoogleSheets(adminSecret = '', googleToken = '') {
   const token = adminSecret || sessionStorage.getItem('vekyd_admin_key') || '';
-  if (!token) {
+  const gToken = googleToken || sessionStorage.getItem('vekyd_admin_google_token') || '';
+  if (!token && !gToken) {
     console.warn('[Google Sheet Sync] Access blocked: Admin authentication token required to fetch registered users.');
     return null;
   }
 
   try {
-    const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?action=getusers&adminSecret=${encodeURIComponent(token)}`);
+    const params = new URLSearchParams({ action: 'getusers' });
+    if (token) params.set('adminSecret', token);
+    if (gToken) params.set('googleAccessToken', gToken);
+    const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?${params.toString()}`);
     const data = await res.json();
     if (data && data.success && Array.isArray(data.users)) {
       return data.users;
@@ -30,7 +34,7 @@ export async function fetchUsersFromGoogleSheets(adminSecret = '') {
       const postRes = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'getusers', adminSecret: token })
+        body: JSON.stringify({ action: 'getusers', adminSecret: token, googleAccessToken: gToken })
       });
       const postData = await postRes.json();
       if (postData && postData.success && Array.isArray(postData.users)) {
@@ -45,20 +49,22 @@ export async function fetchUsersFromGoogleSheets(adminSecret = '') {
 
 /**
  * Sends a delete request to Google Sheets to remove the user row by email or phone.
- * SECURED: Requires Admin Secret.
+ * SECURED: Requires Admin Secret or verified Admin Google token.
  * @param {{ email?: string, phone?: string, id?: string, name?: string }} user
  * @param {string} [adminSecret]
+ * @param {string} [googleToken]
  * @returns {Promise<boolean>}
  */
-export async function deleteUserFromGoogleSheets(user, adminSecret = '') {
+export async function deleteUserFromGoogleSheets(user, adminSecret = '', googleToken = '') {
   const token = adminSecret || sessionStorage.getItem('vekyd_admin_key') || '';
-  if (!token) {
+  const gToken = googleToken || sessionStorage.getItem('vekyd_admin_google_token') || '';
+  if (!token && !gToken) {
     console.warn('[Google Sheet Sync] Access blocked: Admin authentication required to delete user.');
     return false;
   }
 
-  if (!user || (!user.email && !user.phone)) {
-    console.warn('[Google Sheet Sync] Cannot delete user: Missing email and phone.');
+  if (!user || (!user.email && !user.phone && !user.id)) {
+    console.warn('[Google Sheet Sync] Cannot delete user: Missing email, phone, and id.');
     return false;
   }
 
@@ -66,6 +72,7 @@ export async function deleteUserFromGoogleSheets(user, adminSecret = '') {
     const payload = {
       action: 'deleteuser',
       adminSecret: token,
+      googleAccessToken: gToken,
       email: (user.email || '').trim().toLowerCase(),
       phone: (user.phone || '').trim(),
       id: user.id || '',
