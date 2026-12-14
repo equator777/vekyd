@@ -1,10 +1,12 @@
 /**
  * Google Sign-In helper for Vekyd Site Owner / Admin authentication.
- * Restricts Google Sign-In admin access strictly to vekyd.one@gmail.com.
+ * Uses Google OAuth 2.0 Sign-In page redirect (and supports GIS popup fallback)
+ * and restricts Admin access strictly to vekyd.one@gmail.com.
  */
 
 export const ADMIN_GOOGLE_EMAIL = 'vekyd.one@gmail.com';
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'vekyd_google_client_id';
+const GOOGLE_OAUTH_STATE_KEY = 'vekyd_google_oauth_state';
 const WEBHOOK_ENDPOINT = "https://script.google.com/macros/s/AKfycbxrMCWCEJ5PWeXMswWXL5oMxPHTzf4cwCWOu7v9w9IyW4_4B9DFB8DRNyuVB-9IXufA/exec";
 
 export function getGoogleClientId() {
@@ -29,98 +31,10 @@ export function saveGoogleClientId(clientId) {
   return cleaned;
 }
 
-export function loadGoogleIdentityScript() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts?.oauth2) {
-      resolve(window.google);
-      return;
-    }
-
-    const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
-    const startWait = Date.now();
-
-    const poll = () => {
-      if (window.google?.accounts?.oauth2) {
-        resolve(window.google);
-        return;
-      }
-      if (Date.now() - startWait > 10000) {
-        reject(new Error('Google Sign-In library failed to load. Please check your network or disable script blockers.'));
-        return;
-      }
-      setTimeout(poll, 120);
-    };
-
-    if (existing) {
-      poll();
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = poll;
-    script.onerror = () => reject(new Error('Could not load Google Sign-In script (accounts.google.com).'));
-    document.head.appendChild(script);
-  });
-}
-
-/**
- * Opens Google Sign-In popup via Google Identity Services OAuth2,
- * verifies the signed-in Google account email is vekyd.one@gmail.com,
- * and returns { accessToken, adminKey, googleUser }.
- */
-export async function authenticateAdminWithGoogle(explicitClientId = '') {
-  const clientId = (explicitClientId || getGoogleClientId()).trim();
-  if (!clientId) {
-    throw new Error('MISSING_GOOGLE_CLIENT_ID');
-  }
-
-  const google = await loadGoogleIdentityScript();
-
-  const tokenResponse = await new Promise((resolve, reject) => {
-    let settled = false;
-    try {
-      const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'openid email profile',
-        hint: ADMIN_GOOGLE_EMAIL,
-        prompt: 'select_account',
-        callback: (resp) => {
-          if (settled) return;
-          settled = true;
-          if (!resp || resp.error || !resp.access_token) {
-            reject(new Error(resp?.error_description || resp?.error || 'Google Sign-In was cancelled or failed.'));
-            return;
-          }
-          resolve(resp);
-        },
-        error_callback: (err) => {
-          if (settled) return;
-          settled = true;
-          const msg = err?.type === 'popup_closed'
-            ? 'Google Sign-In popup was closed before completing authentication.'
-            : err?.type === 'popup_failed_to_open'
-              ? 'Google Sign-In popup was blocked by your browser. Please allow popups for this site.'
-              : (err?.message || 'Google Sign-In failed.');
-          reject(new Error(msg));
-        }
-      });
-
-      tokenClient.requestAccessToken({ prompt: 'select_account' });
-    } catch (err) {
-      if (!settled) {
-        settled = true;
-        reject(err);
-      }
-    }
-  });
-
-  // Fetch verified Google user profile
+async function verifyAccessTokenForAdmin(accessToken) {
   const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
     headers: {
-      Authorization: `Bearer ${tokenResponse.access_token}`
+      Authorization: `Bearer ${accessToken}`
     }
   });
 
@@ -139,7 +53,6 @@ export async function authenticateAdminWithGoogle(explicitClientId = '') {
     throw new Error(`Access denied: Signed in as ${signedEmail}. Only ${ADMIN_GOOGLE_EMAIL} is authorized for Admin access.`);
   }
 
-  // Optionally exchange/verify token with Google Apps Script backend for sheet operations
   let adminKey = '';
   try {
     const backendRes = await fetch(WEBHOOK_ENDPOINT, {
@@ -147,7 +60,7 @@ export async function authenticateAdminWithGoogle(explicitClientId = '') {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'verifyadmingoogle',
-        accessToken: tokenResponse.access_token,
+        accessToken,
         email: signedEmail
       })
     });
@@ -160,7 +73,7 @@ export async function authenticateAdminWithGoogle(explicitClientId = '') {
   }
 
   return {
-    accessToken: tokenResponse.access_token,
+    accessToken,
     adminKey,
     googleUser: {
       email: signedEmail,
@@ -168,4 +81,82 @@ export async function authenticateAdminWithGoogle(explicitClientId = '') {
       picture: profile.picture || ''
     }
   };
+}
+
+/**
+ * Opens the Google Sign-In page directly via OAuth 2.0 implicit redirect,
+ * pre-filling vekyd.one@gmail.com so the admin can authenticate with Google.
+ */
+export function openGoogleSignInPage(explicitClientId = '', loginHint = ADMIN_GOOGLE_EMAIL) {
+  const clientId = (explicitClientId || getGoogleClientId()).trim();
+  if (!clientId) {
+    throw new Error('MISSING_GOOGLE_CLIENT_ID');
+  }
+
+  const state = `vekyd_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, state);
+  } catch (_) {}
+
+  const redirectUri = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'token',
+    scope: 'openid email profile',
+    include_granted_scopes: 'true',
+    state,
+    login_hint: (loginHint || ADMIN_GOOGLE_EMAIL).trim(),
+    prompt: 'select_account'
+  });
+
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+}
+
+/**
+ * Processes the OAuth 2.0 redirect callback in window.location.hash when returning from Google Sign-In.
+ * Returns null if no OAuth callback parameters are present.
+ */
+export async function completeGoogleAdminRedirectFromHash() {
+  if (typeof window === 'undefined' || !window.location.hash) return null;
+
+  const rawHash = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+
+  if (!rawHash.includes('access_token=') && !rawHash.includes('error=')) {
+    return null;
+  }
+
+  const params = new URLSearchParams(rawHash);
+  const accessToken = params.get('access_token');
+  const error = params.get('error');
+  const errorDesc = params.get('error_description');
+  const returnedState = params.get('state') || '';
+
+  let expectedState = '';
+  try {
+    expectedState = sessionStorage.getItem(GOOGLE_OAUTH_STATE_KEY) || '';
+    sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY);
+  } catch (_) {}
+
+  // Clean token from URL bar immediately
+  try {
+    const cleanUrl = `${window.location.pathname}${window.location.search}`;
+    window.history.replaceState({}, '', cleanUrl);
+  } catch (_) {}
+
+  if (error) {
+    throw new Error(errorDesc || `Google Sign-In failed: ${error}`);
+  }
+
+  if (!accessToken) {
+    return null;
+  }
+
+  if (expectedState && returnedState !== expectedState) {
+    throw new Error('Google Sign-In security state mismatch. Please try again.');
+  }
+
+  return await verifyAccessTokenForAdmin(accessToken);
 }

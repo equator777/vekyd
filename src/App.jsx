@@ -43,6 +43,7 @@ import {
 } from './utils/googleSheetSync';
 import { isProductExpired, filterActiveGoods } from './utils/productUtils';
 import { deleteProductCloudinaryImages } from './utils/cloudinary';
+import { completeGoogleAdminRedirectFromHash } from './utils/googleAdminAuth';
 import { Sparkles } from 'lucide-react';
 
 const sanitizeCurrency = (data) => {
@@ -179,6 +180,46 @@ export default function App() {
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isQuickUploadOpen, setIsQuickUploadOpen] = useState(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState(true);
+  const [adminAuthError, setAdminAuthError] = useState('');
+
+  // Complete Google Sign-In OAuth redirect callback if returning from accounts.google.com
+  useEffect(() => {
+    let active = true;
+    completeGoogleAdminRedirectFromHash()
+      .then((authResult) => {
+        if (!active || !authResult) return;
+        sessionStorage.setItem('vekyd_admin_google_token', authResult.accessToken);
+        if (authResult.adminKey) {
+          sessionStorage.setItem('vekyd_admin_key', authResult.adminKey);
+        }
+        const baseProfile = INITIAL_USERS[0] || {};
+        const adminProfile = {
+          ...baseProfile,
+          id: 'admin-master',
+          name: authResult.googleUser?.name || baseProfile.name || 'Site Administrator',
+          email: authResult.googleUser?.email || 'vekyd.one@gmail.com',
+          avatar: authResult.googleUser?.picture || baseProfile.avatar,
+          role: 'Administrator (Owner)',
+          userType: 'admin',
+          authProvider: 'google'
+        };
+        setUser(adminProfile);
+        setIsAdminPasswordOpen(false);
+        setIsAdminModalOpen(true);
+        setAdminAuthError('');
+        showToast(`✓ Admin signed in with Google (${adminProfile.email})`);
+        handleSyncUsersFromGoogleSheets(true, authResult.adminKey || '', authResult.accessToken);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setAdminAuthError(err?.message || 'Google Sign-In authentication failed.');
+        setIsAdminPasswordOpen(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Global window handler for Admin Prompt
   useEffect(() => {
@@ -928,7 +969,11 @@ export default function App() {
 
       <AdminPasswordModal
         isOpen={isAdminPasswordOpen}
-        onClose={() => setIsAdminPasswordOpen(false)}
+        initialError={adminAuthError}
+        onClose={() => {
+          setIsAdminPasswordOpen(false);
+          setAdminAuthError('');
+        }}
         onAdminSuccess={(authResult) => {
           setIsAdminPasswordOpen(false);
           const verifiedKey = typeof authResult === 'string' ? authResult : (authResult?.verifiedKey || '');
